@@ -192,8 +192,94 @@ const sendEmailsToAll = async (people, baseUrl) => {
   return results;
 };
 
+// ---------- Anonimowa wiadomosc mikolajkowa ----------
+// direction: "to-drawn"  - odbiorca to osoba, ktora nadawca wylosowal (dostaje wiadomosc "od swojego Mikolaja")
+//            "to-drawer" - odbiorca to osoba, ktora wylosowala nadawce
+const createAnonymousTemplate = (recipient, text, direction, baseUrl) => {
+  const from = direction === 'to-drawn' ? 'Osoba, która Cię wylosowała (Twój tajemniczy Mikołaj)' : 'Osoba, którą wylosowałeś/aś';
+  const replyLink = `${baseUrl}/mikolajki?wiadomosc=1`;
+  const safeName = escapeHtml(recipient.name);
+  const safeText = escapeHtml(text).replace(/\r?\n/g, '<br>');
+  const safeReply = escapeHtml(replyLink);
+
+  return `<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>${EVENT_LABEL} - anonimowa wiadomość</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0c2218;font-family:'Segoe UI',Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0c2218;">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+          <tr>
+            <td align="center" style="background-color:#7d0c20;background-image:linear-gradient(135deg,#b3122f 0%,#7d0c20 100%);border-radius:20px 20px 0 0;padding:34px 24px 26px;">
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.2;color:#fff6e5;">💌 Anonimowa wiadomość</h1>
+              <p style="margin:10px 0 0;font-size:15px;color:#ffe9b8;">${EVENT_LABEL} – Mikołajki</p>
+            </td>
+          </tr>
+          <tr><td style="height:4px;line-height:4px;font-size:0;background-color:#f4c95d;background-image:linear-gradient(90deg,#d9a521,#fff1c1,#d9a521);">&nbsp;</td></tr>
+          <tr>
+            <td style="background-color:#fff6e5;padding:32px 30px 10px;color:#2a2a2a;font-size:16px;line-height:1.6;">
+              <p style="margin:0 0 14px;font-size:18px;">Cześć <strong>${safeName}</strong> 🎅</p>
+              <p style="margin:0 0 14px;">${from} przesyła Ci anonimową wiadomość:</p>
+              <div style="margin:0 0 6px;padding:16px 18px;background-color:#ffffff;border-left:5px solid #b3122f;border-radius:8px;color:#2a2a2a;font-size:16px;line-height:1.6;">${safeText}</div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color:#fff6e5;padding:22px 30px 10px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" bgcolor="#b3122f" style="border-radius:999px;background-color:#b3122f;">
+                    <a href="${safeReply}" target="_blank" style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;border:2px solid #f4c95d;">Odpowiedz anonimowo 💌</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#fff6e5;padding:14px 30px 30px;color:#6b6b6b;font-size:12px;line-height:1.5;text-align:center;">
+              Na ten mail nie da się odpowiedzieć – nadawca pozostaje tajemnicą. Możesz odpisać przez stronę (przycisk wyżej, zakładka „Anonimowa wiadomość”).
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color:#123a2a;border-radius:0 0 20px 20px;padding:22px 24px;color:#d9ead3;font-size:14px;line-height:1.6;">
+              <p style="margin:0;color:#f4c95d;font-family:Georgia,'Times New Roman',serif;font-size:16px;">Ludzie Nikodema</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+};
+
+const sendAnonymousMessage = async (recipient, text, direction, baseUrl) => {
+  if (!recipient.email) return { success: false, error: 'Brak adresu email' };
+  try {
+    const transporter = createTransporter();
+    const from = direction === 'to-drawn' ? 'Osoba, która Cię wylosowała (Twój tajemniczy Mikołaj)' : 'Osoba, którą wylosowałeś/aś';
+    const info = await transporter.sendMail({
+      from: `"Ludzie Nikodema" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+      to: recipient.email,
+      subject: `💌 ${EVENT_LABEL} – anonimowa wiadomość dla Ciebie`,
+      html: createAnonymousTemplate(recipient, text, direction, baseUrl),
+      text: `Cześć ${recipient.name}!\n\n${from} przesyła Ci anonimową wiadomość:\n\n${text}\n\nOdpowiedz anonimowo przez stronę: ${baseUrl}/mikolajki?wiadomosc=1\n\nLudzie Nikodema`,
+    });
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Błąd wysyłania anonimowej wiadomości:', error.message);
+    return { success: false, error: error.message };
+  }
+};
+
 module.exports = {
   sendEmail,
   sendEmailsToAll,
   createEmailTemplate,
+  sendAnonymousMessage,
 };

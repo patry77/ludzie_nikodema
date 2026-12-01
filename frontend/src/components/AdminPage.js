@@ -262,7 +262,7 @@ const AdminPage = () => {
 
   const fetchPeople = async () => {
     try {
-      const response = await fetch(`${API_URL}/people`);
+      const response = await fetch(`${API_URL}/people`, { headers: adminHeaders() });
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }

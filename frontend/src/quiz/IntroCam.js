@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { API, api } from './quizApi';
+import { Avatar } from './Avatar';
 
 // Przedstawianie z kamera przed startem gry (WebRTC, obraz idzie prosto z telefonu do widoku TV).
 // Serwer przekazuje tylko wiadomosci sygnalizacyjne. Przeplyw: TV wysyla "hello", telefon (ktory ma juz kamere) odpowiada "offer",
@@ -92,6 +93,12 @@ export const IntroPhone = ({ code, intro, token, as }) => {
   useEffect(() => {
     if (videoRef.current && stream) videoRef.current.srcObject = stream;
   }, [stream]);
+
+  // Mikrofon wlacza / wycisza prowadzacy (przelacznik w jego panelu) - wyciszamy sciezke audio u zrodla, dla wszystkich widokow TV
+  const micOn = intro.mic !== false;
+  useEffect(() => {
+    if (stream) stream.getAudioTracks().forEach((t) => (t.enabled = micOn));
+  }, [stream, micOn]);
 
   // Ekran nie moze sie wygasic, bo telefon wstrzymuje wtedy kamere i obraz na TV zamarza
   useEffect(() => {
@@ -257,6 +264,7 @@ export const IntroPhone = ({ code, intro, token, as }) => {
           <Typography variant="body2" sx={{ color: live ? '#8dffaf' : 'var(--ink-dim)', fontWeight: 700 }}>
             {live ? '● Jesteś na żywo na ekranie TV' : framesMode ? '● Obraz idzie na TV w trybie zastępczym (bez dźwięku)' : 'Łączenie z ekranem TV...'}
           </Typography>
+          {!micOn && <Typography variant="body2" sx={{ color: '#ffb4b4', fontWeight: 700 }}>🔇 Prowadzący wyciszył Twój mikrofon</Typography>}
           <Typography variant="body2" sx={{ color: 'var(--ink-dim)', fontSize: '0.8rem' }}>Nie blokuj ekranu i nie przełączaj aplikacji, dopóki się przedstawiasz.</Typography>
           <Button onClick={stopAll} sx={{ color: '#ff9b9b' }}>Wyłącz kamerę</Button>
         </>
@@ -320,6 +328,14 @@ export const IntroTv = ({ code, intro }) => {
   const rev = intro.rev;
   const modeRef = useRef(intro.mode || 'auto');
   modeRef.current = intro.mode || 'auto';
+  // mikrofon wlaczany / wyciszany przez prowadzacego
+  const micOn = intro.mic !== false;
+  const micOnRef = useRef(micOn);
+  micOnRef.current = micOn;
+  useEffect(() => {
+    const s = videoRef.current && videoRef.current.srcObject;
+    if (s && s.getAudioTracks) s.getAudioTracks().forEach((t) => (t.enabled = micOn));
+  }, [micOn]);
 
   const setStatus = (value) => {
     if (framesRef.current && value !== 'live') return; // w trybie zastepczym nie nadpisujemy statusu
@@ -379,6 +395,7 @@ export const IntroTv = ({ code, intro }) => {
         v.play().catch(() => {});
       });
       setHadVideo(true);
+      if (e.track.kind === 'audio') e.track.enabled = micOnRef.current; // prowadzacy mogl juz wyciszyc mikrofon
       if (e.track.kind === 'video') {
         e.track.onmute = () => {
           trackMuted.current = true;
@@ -598,11 +615,11 @@ export const IntroTv = ({ code, intro }) => {
         </Box>
       )}
       <Typography className="pop-in" sx={{ color: 'var(--gold)', letterSpacing: 8, textTransform: 'uppercase', fontSize: 'clamp(0.9rem, 1.6vw, 1.8rem)' }}>Przedstawia się</Typography>
-      <Typography className="gold-text neon-title" sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(2rem, 5vw, 6rem)', lineHeight: 1 }}>{intro.name}</Typography>
-      <Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(0.8rem, 1.2vw, 1.4rem)' }}>
+<Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(0.8rem, 1.2vw, 1.4rem)' }}>
         {live ? 'Tryb: na żywo' : frames ? 'Tryb: poklatkowy (bez dźwięku)' : 'Łączenie…'}
+        {!micOn && ' · 🔇 mikrofon wyciszony'}
       </Typography>
-      <Box sx={{ position: 'relative', height: `min(60vh, ${86 / ar}vw)`, aspectRatio: String(ar), maxWidth: '92vw', borderRadius: '24px', overflow: 'hidden', border: '4px solid var(--gold)', boxShadow: '0 0 60px rgba(var(--accent-rgb),0.45)', background: '#000' }}>
+      <Box sx={{ position: 'relative', height: `min(52vh, ${86 / ar}vw)`, aspectRatio: String(ar), maxWidth: '92vw', borderRadius: '24px', overflow: 'hidden', border: '4px solid var(--gold)', boxShadow: '0 0 60px rgba(var(--accent-rgb),0.45)', background: '#000' }}>
         <Box
           component="video"
           ref={videoRef}
@@ -648,6 +665,57 @@ export const IntroTv = ({ code, intro }) => {
           </Box>
         )}
       </Box>
+
+      {/* Stanowisko pod obrazem: imie, zdjecie i (w "1 z 10") numer stanowiska */}
+      <Box className="pop-in" sx={{ position: 'relative', width: 'min(86vw, 760px)', mt: 'clamp(0px, 0.4vh, 8px)' }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'clamp(10px, 1.6vw, 28px)',
+            px: 'clamp(14px, 2.2vw, 40px)',
+            py: 'clamp(6px, 1.1vh, 16px)',
+            borderRadius: '20px 20px 8px 8px',
+            background: 'linear-gradient(180deg, #1c3bd1 0%, #0b1a73 65%, #050f46 100%)',
+            border: '3px solid var(--gold)',
+            boxShadow: '0 0 36px rgba(var(--accent-rgb),0.55), inset 0 2px 0 rgba(255,255,255,0.28)',
+          }}
+        >
+          {intro.seat != null && (
+            <Box
+              aria-label={`Stanowisko ${intro.seat}`}
+              sx={{
+                flexShrink: 0,
+                width: 'clamp(40px, 7.5vh, 96px)',
+                height: 'clamp(40px, 7.5vh, 96px)',
+                borderRadius: '50%',
+                display: 'grid',
+                placeItems: 'center',
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: 'clamp(1.4rem, 4.4vh, 3.6rem)',
+                lineHeight: 1,
+                color: '#1a1205',
+                background: 'linear-gradient(180deg, var(--gold-light), var(--gold) 55%, var(--gold-deep))',
+                boxShadow: '0 0 18px rgba(var(--accent-rgb),0.7), inset 0 -3px 0 rgba(0,0,0,0.2)',
+              }}
+            >
+              {intro.seat}
+            </Box>
+          )}
+          <Avatar code={code} player={{ id: intro.presenterId, name: intro.name, hasPhoto: intro.hasPhoto, photoV: intro.photoV }} size="clamp(44px, 8vh, 108px)" badge={false} />
+          <Box sx={{ minWidth: 0, textAlign: 'left' }}>
+            <Typography sx={{ color: 'var(--ink-dim)', letterSpacing: 5, textTransform: 'uppercase', fontSize: 'clamp(0.65rem, 1.3vh, 1.2rem)', lineHeight: 1.2 }}>
+              {intro.seat != null ? `Stanowisko ${intro.seat}` : 'Uczestnik'}
+            </Typography>
+            <Typography className="gold-text neon-title" noWrap sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(1.6rem, min(4.4vw, 7vh), 5rem)', lineHeight: 1.05 }}>
+              {intro.name}
+            </Typography>
+          </Box>
+        </Box>
+        {/* cokol stanowiska */}
+        <Box sx={{ mx: '5%', height: 'clamp(8px, 1.6vh, 22px)', borderRadius: '0 0 14px 14px', background: 'linear-gradient(180deg, #0b1a73, #02051f)', border: '2px solid rgba(var(--accent-rgb),0.5)', borderTop: 0 }} />
+      </Box>
     </Box>
   );
 };
@@ -677,6 +745,20 @@ export const IntroHost = ({ code, intro, people }) => {
             Teraz: {intro.name} · <span style={{ color: intro.status === 'live' ? '#8dffaf' : 'var(--ink-dim)' }}>{statusText[intro.status] || intro.status}</span>
           </Typography>
           <Button variant="contained" color="warning" onClick={() => call({ action: 'stop' })} disabled={busy}>⏹ Zakończ przedstawianie</Button>
+        </Box>
+      ) : null}
+      {intro ? (
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 1.5 }}>
+          <Typography sx={{ color: 'var(--ink-dim)', mr: 1 }}>Mikrofon:</Typography>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => call({ action: 'mic', enabled: intro.mic === false })}
+            disabled={busy}
+            sx={intro.mic === false ? { fontWeight: 800, color: '#fff', background: 'linear-gradient(120deg, #ff8d8d, #c42b2b)' } : { fontWeight: 800, color: '#1a1205', background: 'linear-gradient(120deg, #b6ffc9, #19b857)' }}
+          >
+            {intro.mic === false ? '🔇 Wyciszony – kliknij, aby włączyć' : '🎙 Włączony – kliknij, aby wyciszyć'}
+          </Button>
         </Box>
       ) : null}
       {intro ? (

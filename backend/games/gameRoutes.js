@@ -278,7 +278,18 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
     if (!it || g.status !== 'lobby') return null;
     const p = g.players.find((x) => x.id === it.presenterId);
     if (!p) return null;
-    return { presenterId: p.id, name: p.name, rev: it.rev, status: it.status, mode: it.mode || 'auto' };
+    // numer stanowiska pokazujemy tylko w "1 z 10" (tam gracze stoja za numerowanymi stanowiskami)
+    return {
+      presenterId: p.id,
+      name: p.name,
+      rev: it.rev,
+      status: it.status,
+      mode: it.mode || 'auto',
+      mic: it.mic !== false,
+      seat: g.format === engine.FORMAT_ID && p.seat ? p.seat : null,
+      hasPhoto: !!p.photoV,
+      photoV: p.photoV || 0,
+    };
   };
 
   app.post('/api/games/:code/intro', (req, res) => {
@@ -290,6 +301,14 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
       intros.delete(g.code);
       touch(g);
       return res.json({ success: true });
+    }
+    if (body.action === 'mic') {
+      // prowadzacy wycisza / wlacza mikrofon przedstawiajacej sie osoby (telefon i TV stosuja to u siebie)
+      const it = intros.get(g.code);
+      if (!it) return fail(res, 400, 'Przedstawianie nie jest włączone');
+      it.mic = !!body.enabled;
+      touch(g);
+      return res.json({ success: true, mic: it.mic });
     }
     if (body.action === 'mode') {
       const it = intros.get(g.code);

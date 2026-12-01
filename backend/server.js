@@ -327,9 +327,12 @@ require('./games/gameRoutes')({
   dataDir: path.join(__dirname, 'data'),
 });
 
-// Get all people
+// Get all people (admin only: the list contains the draw results, e-mail addresses and personal links)
 app.get('/api/people', async (req, res) => {
   try {
+    if (!isAdminRequest(req)) {
+      return res.status(401).json({ error: 'Brak uprawnień' });
+    }
     const data = await readData();
     res.json(data.people);
   } catch (error) {
@@ -684,6 +687,84 @@ app.post('/api/mikolajki/join', async (req, res) => {
     res.json({ success: true, name: newPerson.name, late: data.people.some(p => p.assignedTo) });
   } catch (error) {
     console.error('Error in public join:', error);
+    res.status(500).json({ error: 'Błąd serwera. Spróbuj ponownie.' });
+  }
+});
+
+// ---------- Anonimowe wiadomosci Mikolajkowe ----------
+// Uczestnik wybiera z listy swoje imie i pisze wiadomosc: trafia mailem do osoby, ktora wylosowal ("to-drawn"),
+// albo do osoby, ktora wylosowala jego ("to-drawer"). Odpowiedz NIGDY nie zdradza, kim jest odbiorca ani kto jest nadawca.
+const msgByIp = new Map(); // ip -> [timestamps]
+const msgBySender = new Map(); // id nadawcy -> [timestamps]
+const MSG_MAX_LEN = 2000;
+
+// Sama lista imion do wyboru (bez adresow, linkow i wynikow losowania)
+app.get('/api/mikolajki/names', async (req, res) => {
+  try {
+    const data = await readData();
+    res.json({
+      drawDone: data.people.some(p => p.assignedTo),
+      people: data.people.map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, 'pl')),
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Błąd serwera. Spróbuj ponownie.' });
+  }
+});
+
+app.post('/api/mikolajki/message', async (req, res) => {
+  try {
+    const now = Date.now();
+    const ip = req.ip || 'unknown';
+    const recentIp = (msgByIp.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+    if (recentIp.length >= 20) {
+      return res.status(429).json({ error: 'Zbyt wiele prób. Spróbuj ponownie za kilka minut.' });
+    }
+    recentIp.push(now);
+    msgByIp.set(ip, recentIp);
+
+    const fromId = typeof req.body.fromId === 'string' ? req.body.fromId : '';
+    const direction = req.body.direction;
+    const text = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+    if (!fromId) return res.status(400).json({ error: 'Wybierz z listy swoje imię.' });
+    if (direction !== 'to-drawn' && direction !== 'to-drawer') return res.status(400).json({ error: 'Wybierz, do kogo ma trafić wiadomość.' });
+    if (!text) return res.status(400).json({ error: 'Wpisz treść wiadomości.' });
+    if (text.length > MSG_MAX_LEN) return res.status(400).json({ error: `Wiadomość jest za długa (maks. ${MSG_MAX_LEN} znaków).` });
+    if (!process.env.SMTP_HOST) return res.status(503).json({ error: 'Wysyłka maili jest teraz wyłączona. Spróbuj później.' });
+
+    const data = await readData();
+    const sender = data.people.find(p => p.id === fromId);
+    if (!sender) return res.status(400).json({ error: 'Nie ma takiej osoby na liście.' });
+    if (!data.people.some(p => p.assignedTo)) {
+      return res.status(400).json({ error: 'Losowanie jeszcze się nie odbyło – wiadomości można wysyłać po losowaniu.' });
+    }
+
+    // limit na nadawce (ochrona przed zasypywaniem kogos wiadomosciami)
+    const recentSender = (msgBySender.get(sender.id) || []).filter(t => now - t < 60 * 60 * 1000);
+    if (recentSender.length >= 6) {
+      return res.status(429).json({ error: 'Wysłano już sporo wiadomości. Spróbuj za godzinę.' });
+    }
+
+    let recipient = null;
+    if (direction === 'to-drawn') {
+      recipient = sender.assignedTo ? data.people.find(p => p.id === sender.assignedTo.id) : null;
+      if (!recipient) return res.status(400).json({ error: 'Nie wylosowano jeszcze dla Ciebie osoby.' });
+    } else {
+      recipient = data.people.find(p => p.assignedTo && p.assignedTo.id === sender.id) || null;
+      if (!recipient) return res.status(400).json({ error: 'Nikt Cię jeszcze nie wylosował.' });
+    }
+    if (!recipient.email) return res.status(400).json({ error: 'Nie da się wysłać tej wiadomości (odbiorca nie ma adresu email).' });
+
+    const baseUrl = process.env.BASE_URL || req.protocol + '://' + req.get('host');
+    const result = await require('./utils/emailService').sendAnonymousMessage(recipient, text, direction, baseUrl);
+    if (!result.success) return res.status(502).json({ error: 'Nie udało się wysłać maila. Spróbuj ponownie za chwilę.' });
+
+    recentSender.push(now);
+    msgBySender.set(sender.id, recentSender);
+    // w logu tylko identyfikatory (bez tresci i imion)
+    console.log(`Anonimowa wiadomość (${direction}): ${sender.id} -> ${recipient.id}`);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error sending anonymous message:', error);
     res.status(500).json({ error: 'Błąd serwera. Spróbuj ponownie.' });
   }
 });
