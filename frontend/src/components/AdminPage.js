@@ -1443,6 +1443,62 @@ const AdminPage = () => {
         </Box>
       </Dialog>
 
+      {/* Dodawanie / edycja pozycji menu */}
+      {[
+        { key: 'add', open: showAddMenuDialog, title: '➕ Dodaj pozycję menu', onClose: handleCloseAddMenuDialog, onSave: addMenuItem, saveLabel: 'Dodaj',
+          v: { dish: newDishName, by: newMadeBy, desc: newDescription, cat: newCategory, img: newImagePreview, pos: newImagePosition },
+          set: { dish: setNewDishName, by: setNewMadeBy, desc: setNewDescription, cat: setNewCategory, pos: setNewImagePosition, file: handleNewImageChange, clearImg: () => { setNewImage(null); setNewImagePreview(null); } } },
+        { key: 'edit', open: !!editingMenuItem, title: '✏️ Edytuj pozycję menu', onClose: handleCloseEditDialog, onSave: updateMenuItem, saveLabel: 'Zapisz zmiany',
+          v: { dish: editDishName, by: editMadeBy, desc: editDescription, cat: editCategory, img: editImagePreview, pos: editImagePosition },
+          set: { dish: setEditDishName, by: setEditMadeBy, desc: setEditDescription, cat: setEditCategory, pos: setEditImagePosition, file: handleEditImageChange, clearImg: () => { setEditImage(null); setEditImagePreview(null); } } },
+      ].map((d) => (
+        <Dialog key={d.key} open={d.open} onClose={() => !loading && d.onClose()} maxWidth="sm" fullWidth>
+          <DialogTitle sx={{ background: 'linear-gradient(120deg, var(--primary-dark), var(--primary))', color: '#fff6e5', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+            {d.title}
+          </DialogTitle>
+          <DialogContent sx={{ pt: '24px !important', display: 'grid', gap: 2 }}>
+            <TextField label="Nazwa dania / napoju" value={d.v.dish} onChange={(e) => d.set.dish(e.target.value)} fullWidth required sx={{ mt: 1 }} />
+            <TextField label="Przygotował/a" value={d.v.by} onChange={(e) => d.set.by(e.target.value)} fullWidth required />
+            <TextField label="Opis" value={d.v.desc} onChange={(e) => d.set.desc(e.target.value)} fullWidth multiline minRows={2} />
+            <FormControl fullWidth>
+              <InputLabel id={`menu-cat-${d.key}`}>Kategoria</InputLabel>
+              <Select labelId={`menu-cat-${d.key}`} label="Kategoria" value={d.v.cat} onChange={(e) => d.set.cat(e.target.value)}>
+                <MenuItem value="dania">🍽️ Dania</MenuItem>
+                <MenuItem value="przekąski">🍿 Przekąski</MenuItem>
+                <MenuItem value="napoje">🥤 Napoje</MenuItem>
+                <MenuItem value="alkohole">🍷 Alkohole</MenuItem>
+              </Select>
+            </FormControl>
+            <Box>
+              <Button variant="outlined" component="label">
+                {d.v.img ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}
+                <input type="file" accept="image/*" hidden onChange={d.set.file} />
+              </Button>
+              {d.v.img && <Button color="error" onClick={d.set.clearImg} sx={{ ml: 1 }}>Usuń zdjęcie</Button>}
+              {d.v.img && (
+                <Box sx={{ mt: 1.5 }}>
+                  <img src={d.v.img} alt="Podgląd" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 8, objectFit: 'cover', objectPosition: d.v.pos }} />
+                </Box>
+              )}
+            </Box>
+            {d.v.img && (
+              <FormControl fullWidth>
+                <InputLabel id={`menu-pos-${d.key}`}>Kadrowanie zdjęcia</InputLabel>
+                <Select labelId={`menu-pos-${d.key}`} label="Kadrowanie zdjęcia" value={d.v.pos} onChange={(e) => d.set.pos(e.target.value)}>
+                  {[['center', 'Środek'], ['top', 'Góra'], ['bottom', 'Dół'], ['left', 'Lewo'], ['right', 'Prawo'], ['top left', 'Góra-lewo'], ['top right', 'Góra-prawo'], ['bottom left', 'Dół-lewo'], ['bottom right', 'Dół-prawo']].map(([v, l]) => (
+                    <MenuItem key={v} value={v}>{l}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={d.onClose} disabled={loading}>Anuluj</Button>
+            <Button variant="contained" onClick={d.onSave} disabled={loading || !d.v.dish.trim() || !d.v.by.trim()}>{d.saveLabel}</Button>
+          </DialogActions>
+        </Dialog>
+      ))}
+
       {/* Draw Preview Dialog */}
       <Dialog 
         open={showPreviewDialog} 
@@ -1658,7 +1714,16 @@ const AdminPage = () => {
                           <TableCell>{item.image ? '✓' : '-'}</TableCell>
                           <TableCell>
                             <IconButton
+                              onClick={() => handleEditMenuItem(item)}
+                              aria-label={`Edytuj pozycję ${item.dishName}`}
+                              title="Edytuj"
+                              size="small"
+                            >
+                              <EditIcon />
+                            </IconButton>
+                            <IconButton
                               onClick={() => deleteMenuItem(item.id)}
+                              aria-label={`Usuń pozycję ${item.dishName}`}
                               className="text-red-500 hover:bg-red-50"
                               size="small"
                             >
