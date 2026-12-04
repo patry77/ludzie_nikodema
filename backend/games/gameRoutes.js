@@ -488,7 +488,8 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
 
   // Wbudowane pytania teleturnieju (wiedza ogolna + muzyczne) do podgladu w panelu admina; odpowiedzi tylko z ?answers=1
   app.get('/api/games/builtin-questions', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+    // ostro: tylko haslo admina (nie 'gamesOpen'), bo zawiera odpowiedzi
+    if (!isAdminRequest(req)) return fail(res, 401, 'Brak uprawnień. Zaloguj się do panelu administracyjnego.');
     const withAnswers = req.query.answers === '1';
     const mark = (list, builtin) => list.map((q) => {
       const { odp_a, odp_b, odp_c, odp_d, poprawna_odpowiedz, alt, ...rest } = q;
