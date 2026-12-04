@@ -13,7 +13,7 @@ import { IntroPhone } from './IntroCam';
 import FamTv from '../familiada/FamTv';
 import FamHost from '../familiada/FamHost';
 import FamPlayer, { FamJoinForm } from '../familiada/FamPlayer';
-import { FamiliadaCard, FamiliadaQuestionEditor, FamiliadaSoundTester } from '../familiada/FamPages';
+import { FamiliadaCard, FamiliadaSoundTester } from '../familiada/FamPages';
 import KahootTv from '../kahoot/KahootTv';
 import KahootHost from '../kahoot/KahootHost';
 import KahootPlayer from '../kahoot/KahootPlayer';
@@ -376,13 +376,8 @@ export const QuizHubPage = () => {
         )}
         <GamesList reloadKey={reloadKey} />
         {format === 'familiada' ? (
-          <>
-            <FamiliadaQuestionEditor />
-            <FamiliadaSoundTester />
-          </>
-        ) : format === 'kahoot' || format === 'ogniwo' ? null : format === 'klamczuch' ? (
-          <FamiliadaQuestionEditor />
-        ) : (
+          <FamiliadaSoundTester />
+        ) : format === 'kahoot' || format === 'ogniwo' || format === 'klamczuch' ? null : (
           <SoundTester />
         )}
       </Container>

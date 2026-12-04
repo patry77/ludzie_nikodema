@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ThemeSettingsCard from './ThemeSettingsCard';
 import QuizAdminTab from './QuizAdminTab';
+import FamQuestionsTab from './FamQuestionsTab';
 import { useSiteTheme } from '../ThemeContext';
 import { resolveMenuMessage } from './menuShared';
 import {
@@ -89,7 +90,8 @@ const AdminPage = () => {
   // Zakladki panelu: 'ogolne' (osoby, menu, wakacje...) i 'teleturniej' (pytania)
   const [adminTab, setAdminTab] = useState(() => {
     try {
-      return sessionStorage.getItem('adminTab') === 'teleturniej' ? 'teleturniej' : 'ogolne';
+      const t = sessionStorage.getItem('adminTab');
+      return t === 'teleturniej' || t === 'familiada' ? t : 'ogolne';
     } catch (e) {
       return 'ogolne';
     }
@@ -1051,10 +1053,12 @@ const AdminPage = () => {
         >
           <Tab value="ogolne" label="⚙️ Ogólne" sx={{ fontWeight: 700 }} />
           <Tab value="teleturniej" label="🎤 Teleturniej" sx={{ fontWeight: 700 }} />
+          <Tab value="familiada" label="🎯 Familiada / Kłamczuch" sx={{ fontWeight: 700 }} />
         </Tabs>
       </Box>
 
       {adminTab === 'teleturniej' && <QuizAdminTab />}
+      {adminTab === 'familiada' && <FamQuestionsTab />}
 
       <Box sx={{ display: adminTab === 'ogolne' ? 'block' : 'none' }}>
       <Paper
