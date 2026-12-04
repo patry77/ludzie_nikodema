@@ -70,6 +70,7 @@ const QuizAdminTab = () => {
   const [typFilter, setTypFilter] = useState('all');
   const [mediaFilter, setMediaFilter] = useState('all');
   const [insideFilter, setInsideFilter] = useState('all');
+  const [bankFilter, setBankFilter] = useState('all'); // 'all' | 'main' (bez nazwanej bazy) | nazwa bazy
   const [page, setPage] = useState(1);
 
   // Edycja pytania: odpowiedzi sa w oknie ukryte, dopoki admin ich nie odslonie
@@ -84,7 +85,7 @@ const QuizAdminTab = () => {
 
   const openEdit = (q) => {
     setEditing(q);
-    setEf({ pytanie: q.pytanie, media: q.media || '', link: q.link || '', start: fmtTime(q.start), end: fmtTime(q.end), odp_a: '', odp_b: '', odp_c: '', odp_d: '', poprawna: '' });
+    setEf({ pytanie: q.pytanie, media: q.media || '', link: q.link || '', start: fmtTime(q.start), end: fmtTime(q.end), bank: q.bank || '', odp_a: '', odp_b: '', odp_c: '', odp_d: '', poprawna: '' });
     setEfAnswers(false);
     setEditError('');
   };
@@ -138,7 +139,7 @@ const QuizAdminTab = () => {
     if (ef.media && !ef.link.trim()) return setEditError('Podaj link albo wgraj plik (albo wybierz „Bez multimediów”).');
     if (ef.media !== 'zdjecie' && ef.media && (Number.isNaN(st) || Number.isNaN(en))) return setEditError('Czas początku i końca wpisz jako m:ss (np. 1:25) lub w sekundach.');
     if (ef.media !== 'zdjecie' && en && en <= st) return setEditError('Koniec fragmentu musi być późniejszy niż początek.');
-    const body = { pytanie: ef.pytanie.trim(), media: ef.media };
+    const body = { pytanie: ef.pytanie.trim(), media: ef.media, bank: (ef.bank || '').trim() };
     if (ef.media) {
       body.link = ef.link.trim();
       if (ef.media !== 'zdjecie') {
@@ -210,7 +211,7 @@ const QuizAdminTab = () => {
   // Zmiana filtrow wraca na pierwsza strone
   useEffect(() => {
     setPage(1);
-  }, [search, typFilter, mediaFilter, insideFilter]);
+  }, [search, typFilter, mediaFilter, insideFilter, bankFilter]);
 
   const stats = useMemo(
     () => ({
@@ -233,10 +234,15 @@ const QuizAdminTab = () => {
       if ((mediaFilter === 'muzyka' || mediaFilter === 'wideo' || mediaFilter === 'zdjecie') && q.media !== mediaFilter) return false;
       if (insideFilter === 'inside' && !q.inside) return false;
       if (insideFilter === 'ogolne' && q.inside) return false;
+      if (bankFilter === 'main' && q.bank) return false;
+      if (bankFilter !== 'all' && bankFilter !== 'main' && q.bank !== bankFilter) return false;
       if (needle && !q.pytanie.toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [questions, search, typFilter, mediaFilter, insideFilter]);
+  }, [questions, search, typFilter, mediaFilter, insideFilter, bankFilter]);
+
+  // nazwane bazy pytan (np. "Internet") i liczba pytan w kazdej
+  const bankNames = useMemo(() => [...new Set(questions.filter((q) => q.bank).map((q) => q.bank))].sort((a, b) => a.localeCompare(b, 'pl')), [questions]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -372,9 +378,12 @@ const QuizAdminTab = () => {
             <Chip label={`🎬 Wideo: ${stats.wideo}`} />
             <Chip label={`📷 Zdjęcia: ${stats.zdjecie}`} />
             <Chip color="warning" label={`inside: ${stats.inside}`} />
+            {bankNames.map((b) => (
+              <Chip key={b} color="info" label={`baza „${b}”: ${questions.filter((q) => q.bank === b).length}`} />
+            ))}
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr 1fr' }, gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr 1fr 1fr' }, gap: 1.5 }}>
             <TextField
               size="small"
               label="Szukaj w treści pytania"
@@ -406,6 +415,16 @@ const QuizAdminTab = () => {
                 <MenuItem value="all">Wszystkie</MenuItem>
                 <MenuItem value="inside">Tylko „inside”</MenuItem>
                 <MenuItem value="ogolne">Bez „inside”</MenuItem>
+              </Select>
+            </FormControl>
+            <FormControl size="small">
+              <InputLabel id="quiz-bank-label">Baza</InputLabel>
+              <Select labelId="quiz-bank-label" label="Baza" value={bankFilter} onChange={(e) => setBankFilter(e.target.value)}>
+                <MenuItem value="all">Wszystkie bazy</MenuItem>
+                <MenuItem value="main">Główna (z formularza)</MenuItem>
+                {bankNames.map((b) => (
+                  <MenuItem key={b} value={b}>Baza „{b}”</MenuItem>
+                ))}
               </Select>
             </FormControl>
           </Box>
@@ -445,6 +464,8 @@ const QuizAdminTab = () => {
                       {q.media === 'zdjecie' && <Chip size="small" label="📷 Zdjęcie" />}
                       {q.link && isOwnMedia(q.link) && <Chip size="small" variant="outlined" label="własny plik" />}
                       {q.inside && <Chip size="small" color="warning" label="inside" />}
+                      {q.bank && <Chip size="small" color="info" label={`baza: ${q.bank}`} />}
+                      {q.kategoria && <Chip size="small" variant="outlined" label={q.kategoria} />}
                       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                         {formatDate(q.dodano)}
                       </Typography>
@@ -529,6 +550,16 @@ const QuizAdminTab = () => {
             <Box sx={{ display: 'grid', gap: 2, mt: 1 }}>
               {editError && <Alert severity="error" onClose={() => setEditError('')}>{editError}</Alert>}
               <TextField label="Treść pytania" value={ef.pytanie} onChange={setField('pytanie')} multiline minRows={2} fullWidth inputProps={{ maxLength: 500 }} />
+
+              <TextField
+                size="small"
+                label="Baza pytań"
+                value={ef.bank}
+                onChange={setField('bank')}
+                helperText="Puste = główna baza (pytania z formularza). Wpisz nazwę, np. „Internet”, żeby przenieść pytanie do osobnej bazy."
+                fullWidth
+                inputProps={{ maxLength: 40 }}
+              />
 
               <FormControl size="small" fullWidth>
                 <InputLabel id="edit-media-label">Multimedia</InputLabel>

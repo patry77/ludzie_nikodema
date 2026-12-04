@@ -361,7 +361,7 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
       const q = data.questions.find((x) => x.id === req.params.id);
       if (!q) return res.status(404).json({ error: 'Nie znaleziono pytania' });
       const body = req.body || {};
-      const editKeys = ['pytanie', 'media', 'odp_a', 'odp_b', 'odp_c', 'odp_d', 'poprawna_odpowiedz'];
+      const editKeys = ['pytanie', 'media', 'odp_a', 'odp_b', 'odp_c', 'odp_d', 'poprawna_odpowiedz', 'bank'];
       const isEdit = editKeys.some((k) => body[k] !== undefined);
 
       if (!isEdit) {
@@ -386,7 +386,15 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
         input.end = body.end;
         input.upload = body.upload === undefined ? '' : body.upload;
       }
-      const built = await buildQuestion(input, { id: q.id, dodano: q.dodano, ...(q.inside ? { inside: true } : {}) });
+      // nazwana baza pytan (np. "Internet") i kategoria zostaja przy edycji; baze mozna zmienic polem `bank` (puste = glowna)
+      const bank = body.bank === undefined ? q.bank || '' : typeof body.bank === 'string' ? body.bank.trim().slice(0, 40) : '';
+      const built = await buildQuestion(input, {
+        id: q.id,
+        dodano: q.dodano,
+        ...(q.inside ? { inside: true } : {}),
+        ...(bank ? { bank } : {}),
+        ...(q.kategoria ? { kategoria: q.kategoria } : {}),
+      });
       if (built.error) return res.status(400).json({ error: built.error });
       const oldLink = q.link;
       built.question.edytowano = new Date().toISOString();

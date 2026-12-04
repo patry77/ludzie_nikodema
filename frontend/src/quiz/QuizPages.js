@@ -26,7 +26,8 @@ import KlamczuchTv from '../klamczuch/KlamczuchTv';
 import KlamczuchHost from '../klamczuch/KlamczuchHost';
 import KlamczuchPlayer from '../klamczuch/KlamczuchPlayer';
 import { KlamczuchCard } from '../klamczuch/KlamczuchPages';
-import { api, clearStoredPlayer, getStoredPlayer, hasAdminSession, setStoredPlayer, useGameState } from './quizApi';
+import { api, clearStoredPlayer, getStoredPlayer, hasAdminSession, isBankSource, setStoredPlayer, useGameState } from './quizApi';
+import PoolPicker, { estimatePool } from './PoolPicker';
 
 // Nazwy trybow (lista gier, ekran dolaczania) i komponenty widokow dla trybow "imprezowych"
 const FORMAT_NAMES = { 'jeden-z-dziesieciu': '1 z 10', familiada: 'Familiada', kahoot: 'Kahoot', ogniwo: 'Najsłabsze ogniwo', klamczuch: 'Kłamczuch' };
@@ -131,9 +132,8 @@ const GameError = ({ error }) => (
 
 // ---------------- Lista gier / start ----------------
 const FormatCard = ({ onCreated }) => {
-  const [source, setSource] = useState('sample');
-  const [bankCount, setBankCount] = useState(null);
-  const [insideCount, setInsideCount] = useState(0);
+  const [selected, setSelected] = useState(['sample']); // zaznaczone bazy pytan
+  const [stats, setStats] = useState(null);
   const [inside, setInside] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -142,17 +142,18 @@ const FormatCard = ({ onCreated }) => {
   useEffect(() => {
     (async () => {
       const res = await api('/games/bank-stats', { admin: true });
-      if (res.ok) {
-        setBankCount(res.data.total);
-        setInsideCount(res.data.inside);
-      }
+      if (res.ok) setStats(res.data);
     })();
   }, []);
+
+  const usesBank = selected.some(isBankSource);
+  const poolSize = stats ? estimatePool(stats, selected, 'all', inside) : 0;
 
   const create = async (test, forceSource) => {
     setBusy(true);
     setError('');
-    const res = await api('/games', { method: 'POST', admin: true, body: { format: 'jeden-z-dziesieciu', test, source: forceSource || (test ? 'sample' : source), ...(!test && !forceSource && source === 'bank' ? { inside } : {}) } });
+    const picked = forceSource ? { source: forceSource } : test ? { source: 'sample' } : { sources: selected };
+    const res = await api('/games', { method: 'POST', admin: true, body: { format: 'jeden-z-dziesieciu', test, ...picked, ...(!test && !forceSource && usesBank ? { inside } : {}) } });
     setBusy(false);
     if (!res.ok) {
       setError(res.data.error || 'Nie udało się utworzyć gry');
@@ -206,21 +207,14 @@ const FormatCard = ({ onCreated }) => {
         <Box className="glass-strong" sx={{ p: 2.5, borderRadius: '18px', border: '1px solid rgba(var(--accent-rgb),0.4)' }}>
           <Typography sx={{ fontWeight: 800, color: 'var(--gold)', mb: 0.5 }}>🎮 Nowa gra z uczestnikami</Typography>
           <Typography variant="body2" sx={{ color: 'var(--ink-dim)', mb: 2 }}>
-            Dostaniesz kod i kod QR dla uczestników. Pytania losowane są z wybranej puli.
+            Dostaniesz kod i kod QR dla uczestników. Pytania losowane są ze wszystkich zaznaczonych baz.
           </Typography>
-          <FormControl size="small" fullWidth sx={{ ...fieldSx, mb: 2 }}>
-            <InputLabel id="src-label">Pula pytań</InputLabel>
-            <Select labelId="src-label" label="Pula pytań" value={source} onChange={(e) => setSource(e.target.value)} sx={{ color: 'var(--ink)', '& .MuiSvgIcon-root': { color: 'var(--ink)' } }}>
-              <MenuItem value="sample">Wbudowana (100 pytań wiedzy ogólnej)</MenuItem>
-              <MenuItem value="music">Muzyczna z YouTube (wbudowana, 20 pytań z linkami)</MenuItem>
-              <MenuItem value="bank">Moje pytania z formularza{bankCount !== null ? ` (${bankCount})` : ''}</MenuItem>
-            </Select>
-          </FormControl>
-          {source === 'bank' && (
+          {stats && <Box sx={{ mb: 2 }}><PoolPicker stats={stats} selected={selected} onChange={setSelected} mode="all" inside={inside} /></Box>}
+          {usesBank && stats && (
             <Box sx={{ mb: 2 }}>
               <FormControlLabel
                 control={<Checkbox checked={inside} onChange={(e) => setInside(e.target.checked)} sx={{ color: 'var(--ink-dim)' }} />}
-                label={`Pytania „inside” (zrozumiałe tylko dla paczki znajomych) – ${insideCount}`}
+                label="Używaj pytań „inside” (zrozumiałych tylko dla paczki znajomych)"
                 sx={{ color: 'var(--ink)', alignItems: 'flex-start', m: 0 }}
               />
               <Typography variant="body2" sx={{ color: 'var(--ink-dim)', ml: 4 }}>
@@ -228,7 +222,7 @@ const FormatCard = ({ onCreated }) => {
               </Typography>
             </Box>
           )}
-          <Button variant="contained" size="large" onClick={() => create(false)} disabled={busy}>▶ Utwórz grę</Button>
+          <Button variant="contained" size="large" onClick={() => create(false)} disabled={busy || !stats || poolSize < 5}>▶ Utwórz grę</Button>
         </Box>
       </Box>
     </Box>

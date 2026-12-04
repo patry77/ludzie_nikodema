@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Checkbox, FormControl, FormControlLabel, InputLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
-import { api } from '../quiz/quizApi';
+import { Alert, Box, Button, Checkbox, FormControlLabel, TextField, Typography } from '@mui/material';
+import { api, isBankSource } from '../quiz/quizApi';
+import PoolPicker, { estimatePool } from '../quiz/PoolPicker';
 
 const fieldSx = {
   '& .MuiOutlinedInput-root': { color: 'var(--ink)', background: 'rgba(255,255,255,0.06)', borderRadius: '12px', '& fieldset': { borderColor: 'rgba(var(--accent-rgb),0.35)' } },
@@ -10,11 +11,11 @@ const fieldSx = {
 
 // Karta startu gry Kahoot w hubie teleturniejow
 export const KahootCard = ({ onCreated }) => {
-  const [source, setSource] = useState('sample');
+  const [selected, setSelected] = useState(['sample']); // zaznaczone bazy pytan
   const [inside, setInside] = useState(true);
   const [seconds, setSeconds] = useState(20);
   const [total, setTotal] = useState(10);
-  const [stats, setStats] = useState({ abcd: null, insideAbcd: 0 });
+  const [stats, setStats] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -22,9 +23,12 @@ export const KahootCard = ({ onCreated }) => {
   useEffect(() => {
     (async () => {
       const res = await api('/games/bank-stats', { admin: true });
-      if (res.ok) setStats({ abcd: res.data.abcd, insideAbcd: res.data.insideAbcd });
+      if (res.ok) setStats(res.data);
     })();
   }, []);
+
+  const usesBank = selected.some(isBankSource);
+  const poolSize = stats ? estimatePool(stats, selected, 'abcd', inside) : 0;
 
   const create = async (test) => {
     setBusy(true);
@@ -32,7 +36,7 @@ export const KahootCard = ({ onCreated }) => {
     const res = await api('/games', {
       method: 'POST',
       admin: true,
-      body: { format: 'kahoot', test, source, ...(source === 'bank' ? { inside } : {}), config: { questionSeconds: seconds, totalQuestions: total } },
+      body: { format: 'kahoot', test, sources: selected, ...(usesBank ? { inside } : {}), config: { questionSeconds: seconds, totalQuestions: total } },
     });
     setBusy(false);
     if (!res.ok) {
@@ -68,31 +72,24 @@ export const KahootCard = ({ onCreated }) => {
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
       <Box className="glass-strong" sx={{ mt: 3, p: 2.5, borderRadius: '18px', border: '1px solid rgba(var(--accent-rgb),0.4)', display: 'grid', gap: 2 }}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr' }, gap: 1.5 }}>
-          <FormControl size="small" fullWidth sx={fieldSx}>
-            <InputLabel id="kah-src-label">Pula pytań</InputLabel>
-            <Select labelId="kah-src-label" label="Pula pytań" value={source} onChange={(e) => setSource(e.target.value)} sx={{ color: 'var(--ink)', '& .MuiSvgIcon-root': { color: 'var(--ink)' } }}>
-              <MenuItem value="sample">Wbudowana (pytania wiedzy ogólnej ABCD)</MenuItem>
-              <MenuItem value="music">Muzyczna z YouTube (wbudowana)</MenuItem>
-              <MenuItem value="bank">Moje pytania z formularza{stats.abcd !== null ? ` (ABCD: ${stats.abcd})` : ''}</MenuItem>
-            </Select>
-          </FormControl>
+        {stats && <PoolPicker stats={stats} selected={selected} onChange={setSelected} mode="abcd" inside={inside} />}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
           <TextField size="small" type="number" label="Liczba pytań" value={total} onChange={(e) => setTotal(Number(e.target.value))} sx={fieldSx} inputProps={{ min: 3, max: 50 }} />
           <TextField size="small" type="number" label="Czas na pytanie (s)" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} sx={fieldSx} inputProps={{ min: 5, max: 120 }} />
         </Box>
-        {source === 'bank' && (
+        {usesBank && (
           <Box>
             <FormControlLabel
               control={<Checkbox checked={inside} onChange={(e) => setInside(e.target.checked)} sx={{ color: 'var(--ink-dim)' }} />}
-              label={`Pytania „inside” (zrozumiałe tylko dla paczki znajomych) – ${stats.insideAbcd}`}
+              label="Używaj pytań „inside” (zrozumiałych tylko dla paczki znajomych)"
               sx={{ color: 'var(--ink)', alignItems: 'flex-start', m: 0 }}
             />
             <Typography variant="body2" sx={{ color: 'var(--ink-dim)', ml: 4 }}>Odznacz, jeśli w grze są osoby spoza paczki.</Typography>
           </Box>
         )}
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-          <Button variant="contained" size="large" onClick={() => create(false)} disabled={busy}>▶ Utwórz grę</Button>
-          <Button variant="outlined" size="large" onClick={() => create(true)} disabled={busy} sx={{ color: 'var(--gold)', borderColor: 'rgba(var(--accent-rgb),0.6)', fontWeight: 800 }}>
+          <Button variant="contained" size="large" onClick={() => create(false)} disabled={busy || !stats || poolSize < 5}>▶ Utwórz grę</Button>
+          <Button variant="outlined" size="large" onClick={() => create(true)} disabled={busy || !stats || poolSize < 5} sx={{ color: 'var(--gold)', borderColor: 'rgba(var(--accent-rgb),0.6)', fontWeight: 800 }}>
             🧪 Tryb testowy (z botami)
           </Button>
         </Box>

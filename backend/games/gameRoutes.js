@@ -221,6 +221,39 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
       end: q.end || 0,
     }));
 
+  // Nazwana baza pytan (np. "Internet"): pytania maja pole `bank`; puste = glowna baza z formularza
+  const bankName = (v) => (typeof v === 'string' ? v.trim().slice(0, 40) : '');
+  const inBank = (q, bank) => (q.bank || '') === bank;
+
+  // Pula pytan z WIELU zrodel naraz. body.sources = ["sample", "music", "bank", "bank:Internet", ...]:
+  //  sample = wbudowana wiedza ogolna, music = wbudowana muzyczna, bank = glowna baza z formularza, bank:<nazwa> = nazwana baza.
+  // Starsze pola (source + bank) nadal dzialaja. `filter` zawęża pule do pytan pasujacych do trybu (np. tylko ABCD).
+  async function resolvePool(body, filter = () => true) {
+    let src = Array.isArray(body.sources) ? body.sources.filter((s) => typeof s === 'string') : [];
+    if (!src.length) {
+      const one = bankName(body.bank);
+      src = [body.source === 'bank' ? (one ? `bank:${one}` : 'bank') : body.source === 'music' ? 'music' : 'sample'];
+    }
+    src = [...new Set(src)].slice(0, 20);
+    const excludeInside = body.inside === false;
+    const list = [];
+    let usesBank = false;
+    let bankData = null;
+    for (const s of src) {
+      if (s === 'sample') list.push(...toEnginePool(SAMPLE_QUESTIONS));
+      else if (s === 'music') list.push(...toEnginePool(MUSIC_QUESTIONS));
+      else if (s === 'bank' || s.startsWith('bank:')) {
+        usesBank = true;
+        if (!bankData) bankData = (await readQuestions()).questions || [];
+        const name = s === 'bank' ? '' : bankName(s.slice(5));
+        list.push(...toEnginePool(bankData.filter((q) => inBank(q, name) && !(excludeInside && q.inside))));
+      }
+    }
+    const seen = new Set();
+    const pool = list.filter((q) => !seen.has(q.id) && seen.add(q.id)).filter(filter);
+    return { pool, sources: src, label: src.join('+'), usesBank, excludeInside };
+  }
+
   const getGame = (code) => games.get(String(code || '').toUpperCase());
 
   const summary = (g) => ({
@@ -458,9 +491,30 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
     try {
       if (!requireAdmin(req, res)) return;
       const data = await readQuestions();
-      const list = data.questions || [];
-      const abcd = list.filter((q) => q.typ === 'abcd');
-      res.json({ total: list.length, inside: list.filter((q) => q.inside).length, abcd: abcd.length, insideAbcd: abcd.filter((q) => q.inside).length });
+      const all = data.questions || [];
+      // total = wszystkie pytania, abcd = tylko zamkniete (Kahoot), plain = bez filmu/muzyki (Najslabsze ogniwo); *inside = z etykieta "inside"
+      const stat = (list) => {
+        const abcd = list.filter((q) => q.typ === 'abcd');
+        const plain = list.filter((q) => !q.link && (q.typ === 'abcd' || q.typ === 'otwarte'));
+        return {
+          total: list.length,
+          inside: list.filter((q) => q.inside).length,
+          abcd: abcd.length,
+          insideAbcd: abcd.filter((q) => q.inside).length,
+          plain: plain.length,
+          insidePlain: plain.filter((q) => q.inside).length,
+        };
+      };
+      // glowna baza = pytania bez nazwanej bazy ("Moje pytania z formularza"); nazwane bazy (np. "Internet") sa osobnymi pulami
+      const main = stat(all.filter((q) => !q.bank));
+      const names = [...new Set(all.filter((q) => q.bank).map((q) => q.bank))].sort((a, b) => a.localeCompare(b, 'pl'));
+      res.json({
+        ...main,
+        main,
+        sample: stat(SAMPLE_QUESTIONS),
+        music: stat(MUSIC_QUESTIONS),
+        banks: names.map((name) => ({ name, ...stat(all.filter((q) => q.bank === name)) })),
+      });
     } catch (error) {
       fail(res, 500, 'Nie udało się policzyć pytań');
     }
@@ -494,22 +548,18 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
       }
       if (body.format === ogniwo.FORMAT_ID) {
         const otest = !!body.test;
-        const osource = body.source === 'bank' ? 'bank' : 'sample';
-        const oexclude = body.inside === false;
-        let opool;
-        if (osource === 'bank') {
-          const data = await readQuestions();
-          opool = toEnginePool((data.questions || []).filter((q) => !q.link && !(oexclude && q.inside)));
-        } else {
-          opool = toEnginePool(SAMPLE_QUESTIONS.filter((q) => !q.link));
-        }
-        if (opool.length < 10) return fail(res, 400, `W puli jest za mało pytań bez filmów i muzyki (${opool.length}, potrzeba co najmniej 10).`);
+        // Najslabsze ogniwo: pytania ABCD i otwarte, bez filmow i muzyki
+        const ores = await resolvePool(body, (q) => !q.link && (q.typ === 'abcd' || q.typ === 'otwarte'));
+        const opool = ores.pool;
+        const osource = ores.label;
+        const oexclude = ores.excludeInside;
+        if (opool.length < 10) return fail(res, 400, `W wybranych bazach jest za mało pytań bez filmów i muzyki (${opool.length}, potrzeba co najmniej 10).`);
         const obase = otest ? { ...ogniwo.DEFAULT_CONFIG, roundSeconds: 45, minRoundSeconds: 25, answerSeconds: 10, voteSeconds: 20 } : { ...ogniwo.DEFAULT_CONFIG };
         const ogame = ogniwo.createGame({
           code: newCode(),
           test: otest,
           source: osource,
-          insideIncluded: osource === 'bank' ? !oexclude : null,
+          insideIncluded: ores.usesBank ? !oexclude : null,
           pool: opool,
           config: sanitizeOgniwoConfig(body.config, obase),
         });
@@ -541,24 +591,18 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
       }
       if (body.format === kahoot.FORMAT_ID) {
         const ktest = !!body.test;
-        const ksource = body.source === 'bank' ? 'bank' : body.source === 'music' ? 'music' : 'sample';
-        const excludeInside = body.inside === false;
-        let kpool;
-        if (ksource === 'bank') {
-          const data = await readQuestions();
-          kpool = toEnginePool((data.questions || []).filter((q) => q.typ === 'abcd' && !(excludeInside && q.inside)));
-        } else if (ksource === 'music') {
-          kpool = toEnginePool(MUSIC_QUESTIONS.filter((q) => q.typ === 'abcd'));
-        } else {
-          kpool = toEnginePool(SAMPLE_QUESTIONS.filter((q) => q.typ === 'abcd'));
-        }
-        if (kpool.length < 5) return fail(res, 400, `W puli jest za mało pytań ABCD (${kpool.length}${ksource === 'bank' && excludeInside ? ', bez pytań „inside”' : ''}). Kahoot używa tylko pytań zamkniętych.`);
+        // Kahoot: tylko pytania zamkniete (ABCD)
+        const kres = await resolvePool(body, (q) => q.typ === 'abcd');
+        const kpool = kres.pool;
+        const ksource = kres.label;
+        const excludeInside = kres.excludeInside;
+        if (kpool.length < 5) return fail(res, 400, `W wybranych bazach jest za mało pytań ABCD (${kpool.length}${kres.usesBank && excludeInside ? ', bez pytań „inside”' : ''}). Kahoot używa tylko pytań zamkniętych.`);
         const kbase = ktest ? { ...kahoot.DEFAULT_CONFIG, questionSeconds: 12 } : { ...kahoot.DEFAULT_CONFIG };
         const kgame = kahoot.createGame({
           code: newCode(),
           test: ktest,
           source: ksource,
-          insideIncluded: ksource === 'bank' ? !excludeInside : null,
+          insideIncluded: kres.usesBank ? !excludeInside : null,
           pool: kpool,
           config: sanitizeKahootConfig(body.config, kbase),
         });
@@ -573,20 +617,11 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
       }
       if (body.format && body.format !== engine.FORMAT_ID) return fail(res, 400, 'Nieznany format teleturnieju');
       const test = !!body.test;
-      const source = body.source === 'bank' ? 'bank' : body.source === 'music' ? 'music' : 'sample';
-
-      let pool;
-      if (source === 'bank') {
-        const data = await readQuestions();
-        // Pytania "inside" (zrozumiale tylko dla paczki) - przy starcie gry mozna je wylaczyc (body.inside === false)
-        const excludeInside = body.inside === false;
-        pool = toEnginePool((data.questions || []).filter((q) => !(excludeInside && q.inside)));
-        if (pool.length < 5) return fail(res, 400, `W puli jest za mało pytań (${pool.length}${excludeInside ? ', bez pytań „inside”' : ''}). Dodaj ich więcej na /teleturniej albo użyj wbudowanej puli.`);
-      } else if (source === 'music') {
-        pool = toEnginePool(MUSIC_QUESTIONS);
-      } else {
-        pool = toEnginePool(SAMPLE_QUESTIONS);
-      }
+      // 1 z 10: wszystkie rodzaje pytan. Pytania "inside" (zrozumiale tylko dla paczki) mozna wylaczyc (body.inside === false)
+      const res1 = await resolvePool(body);
+      const pool = res1.pool;
+      const source = res1.label;
+      if (pool.length < 5) return fail(res, 400, `W wybranych bazach jest za mało pytań (${pool.length}${res1.usesBank && res1.excludeInside ? ', bez pytań „inside”' : ''}). Dodaj ich więcej na /teleturniej albo wybierz więcej baz.`);
 
       const baseConfig = test
         ? { ...engine.DEFAULT_CONFIG, autoAdvanceSeconds: 0, answerSeconds: 15 }
@@ -595,7 +630,7 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
         code: newCode(),
         test,
         source,
-        insideIncluded: source === 'bank' ? body.inside !== false : null,
+        insideIncluded: res1.usesBank ? !res1.excludeInside : null,
         pool,
         config: sanitizeConfig(body.config, baseConfig),
       });

@@ -121,6 +121,10 @@ export function useSecondsLeft(deadline, offsetRef, frozenAt) {
   return left;
 }
 
+// ----- wybor puli pytan przy starcie gry: "sample" | "music" | "bank" (glowna baza) | "bank:<nazwa>" (nazwana baza, np. "Internet") -----
+export const isBankSource = (v) => v === 'bank' || (typeof v === 'string' && v.startsWith('bank:'));
+export const splitSource = (v) => (typeof v === 'string' && v.startsWith('bank:') ? { source: 'bank', bank: v.slice(5) } : { source: v });
+
 // ----- wlasne zdjecia / filmy / nagrania wgrane na serwer (link "/api/media/<plik>") -----
 export const isOwnMedia = (link) => typeof link === 'string' && link.startsWith('/api/media/');
 export const ownMediaSrc = (link) => (isOwnMedia(link) ? `${API}${link.slice(4)}` : link);

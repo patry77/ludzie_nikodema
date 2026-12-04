@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Checkbox, FormControl, FormControlLabel, InputLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
-import { api } from '../quiz/quizApi';
+import { Alert, Box, Button, Checkbox, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Typography } from '@mui/material';
+import { api, isBankSource } from '../quiz/quizApi';
+import PoolPicker, { estimatePool } from '../quiz/PoolPicker';
 
 const fieldSx = {
   '& .MuiOutlinedInput-root': { color: 'var(--ink)', background: 'rgba(255,255,255,0.06)', borderRadius: '12px', '& fieldset': { borderColor: 'rgba(var(--accent-rgb),0.35)' } },
@@ -12,7 +13,8 @@ const fieldSx = {
 export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, onCreated }) => {
   const [source, setSource] = useState(sources[0].value);
   const [inside, setInside] = useState(true);
-  const [stats, setStats] = useState({ total: null, inside: 0 });
+  const [stats, setStats] = useState(null);
+  const [picked, setPicked] = useState(['sample']); // Najslabsze ogniwo: zaznaczone bazy pytan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -21,14 +23,20 @@ export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, 
     if (!usesBank) return;
     (async () => {
       const res = await api('/games/bank-stats', { admin: true });
-      if (res.ok) setStats({ total: res.data.total, inside: res.data.inside });
+      if (res.ok) setStats(res.data);
     })();
   }, [usesBank]);
+
+  // usesBank (Najslabsze ogniwo): lista baz z polami wyboru; inaczej (Klamczuch): pojedyncza lista rozwijana puli Familiady
+  const bankMode = !!usesBank;
+  const pickedBank = picked.some(isBankSource);
+  const poolSize = bankMode && stats ? estimatePool(stats, picked, 'plain', inside) : 0;
 
   const create = async (test) => {
     setBusy(true);
     setError('');
-    const res = await api('/games', { method: 'POST', admin: true, body: { format, test, source, ...(source === 'bank' ? { inside } : {}) } });
+    const body = bankMode ? { format, test, sources: picked, ...(pickedBank ? { inside } : {}) } : { format, test, source };
+    const res = await api('/games', { method: 'POST', admin: true, body });
     setBusy(false);
     if (!res.ok) {
       setError(res.data.error || 'Nie udało się utworzyć gry');
@@ -60,27 +68,31 @@ export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, 
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
       <Box className="glass-strong" sx={{ mt: 3, p: 2.5, borderRadius: '18px', border: '1px solid rgba(var(--accent-rgb),0.4)', display: 'grid', gap: 2 }}>
-        <FormControl size="small" fullWidth sx={fieldSx}>
-          <InputLabel id={`${format}-src-label`}>Pula pytań</InputLabel>
-          <Select labelId={`${format}-src-label`} label="Pula pytań" value={source} onChange={(e) => setSource(e.target.value)} sx={{ color: 'var(--ink)', '& .MuiSvgIcon-root': { color: 'var(--ink)' } }}>
-            {sources.map((s) => (
-              <MenuItem key={s.value} value={s.value}>{s.label}{s.value === 'bank' && stats.total !== null ? ` (${stats.total})` : ''}</MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-        {source === 'bank' && (
+        {bankMode ? (
+          stats && <PoolPicker stats={stats} selected={picked} onChange={setPicked} mode="plain" inside={inside} minQuestions={10} />
+        ) : (
+          <FormControl size="small" fullWidth sx={fieldSx}>
+            <InputLabel id={`${format}-src-label`}>Pula pytań</InputLabel>
+            <Select labelId={`${format}-src-label`} label="Pula pytań" value={source} onChange={(e) => setSource(e.target.value)} sx={{ color: 'var(--ink)', '& .MuiSvgIcon-root': { color: 'var(--ink)' } }}>
+              {sources.map((s) => (
+                <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
+        {bankMode && pickedBank && (
           <Box>
             <FormControlLabel
               control={<Checkbox checked={inside} onChange={(e) => setInside(e.target.checked)} sx={{ color: 'var(--ink-dim)' }} />}
-              label={`Pytania „inside” (zrozumiałe tylko dla paczki znajomych) – ${stats.inside}`}
+              label="Używaj pytań „inside” (zrozumiałych tylko dla paczki znajomych)"
               sx={{ color: 'var(--ink)', alignItems: 'flex-start', m: 0 }}
             />
             <Typography variant="body2" sx={{ color: 'var(--ink-dim)', ml: 4 }}>Odznacz, jeśli w grze są osoby spoza paczki.</Typography>
           </Box>
         )}
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-          <Button variant="contained" size="large" onClick={() => create(false)} disabled={busy}>▶ Utwórz grę</Button>
-          <Button variant="outlined" size="large" onClick={() => create(true)} disabled={busy} sx={{ color: 'var(--gold)', borderColor: 'rgba(var(--accent-rgb),0.6)', fontWeight: 800 }}>
+          <Button variant="contained" size="large" onClick={() => create(false)} disabled={busy || (bankMode && (!stats || poolSize < 10))}>▶ Utwórz grę</Button>
+          <Button variant="outlined" size="large" onClick={() => create(true)} disabled={busy || (bankMode && (!stats || poolSize < 10))} sx={{ color: 'var(--gold)', borderColor: 'rgba(var(--accent-rgb),0.6)', fontWeight: 800 }}>
             🧪 Tryb testowy (z botami)
           </Button>
         </Box>
