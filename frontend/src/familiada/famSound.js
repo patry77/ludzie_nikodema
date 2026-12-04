@@ -12,6 +12,8 @@ export const FAM_SOUND_LIST = [
   { name: 'buzzIn', label: 'Zgłoszenie w pojedynku', hint: 'sygnał przycisku' },
   { name: 'reveal', label: 'Odkrycie odpowiedzi', hint: 'dzwonek i „ding”' },
   { name: 'strike', label: 'Błąd (X)', hint: 'niski buzzer' },
+  { name: 'finalReveal', label: 'Finał – odkrycie odpowiedzi', hint: 'jak „Odkrycie”, wariant finałowy' },
+  { name: 'finalStrike', label: 'Finał – błąd', hint: 'jak „Błąd (X)”, wariant finałowy' },
   { name: 'repeat', label: 'Powtórzona odpowiedź', hint: 'podwójny sygnał (finał)' },
   { name: 'decision', label: 'Wygrany pojedynek', hint: 'pytanie: gramy czy oddajemy?' },
   { name: 'consult', label: 'Narada rywali', hint: 'po dwóch błędach' },
@@ -160,7 +162,7 @@ export async function playFamSound(name) {
       /* spadamy na dzwiek syntezowany */
     }
   }
-  const recipe = RECIPES[name];
+  const recipe = RECIPES[name] || RECIPES[name.replace(/^final([A-Z])/, (m, c) => c.toLowerCase())];
   if (!recipe) return false;
   try {
     recipe(c, audioEngine.getMaster(), audioEngine);

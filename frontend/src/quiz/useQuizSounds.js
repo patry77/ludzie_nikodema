@@ -80,7 +80,6 @@ export function useQuizSounds(state, { role, enabled, secondsLeft }) {
     const add = (name, delay = 0) => events.push({ name, delay });
     const revealedNow = s.resultKey && s.resultKey !== p.resultKey;
     const result = state.current && state.current.result;
-    const livesDropped = state.players.some((pl) => p.lives[pl.id] !== undefined && pl.lives < p.lives[pl.id]);
     const newlyEliminated = s.eliminated.some((id) => !p.eliminated.includes(id));
 
     if (role === 'player') {
@@ -111,7 +110,6 @@ export function useQuizSounds(state, { role, enabled, secondsLeft }) {
         if (result.correct === true) add('correct');
         else if (result.correct === false) {
           add('wrong');
-          if (livesDropped) add('lifeLost', 700);
         }
       }
       if (newlyEliminated && s.status === 'running') add('eliminated', 1300);

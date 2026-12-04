@@ -56,8 +56,9 @@ export function useFamSounds(state, { role, enabled, secondsLeft }) {
       if (p.status === 'lobby' && s.status === 'lobby' && s.members > p.members) add('join');
       if (p.status === 'lobby' && s.status === 'running') add('intro');
       if (s.seq.round !== p.seq.round && s.status === 'running' && p.status === 'running') add('roundStart');
-      if (s.seq.reveal !== p.seq.reveal) add('reveal');
-      if (s.seq.strike !== p.seq.strike) add('strike');
+      const inFinal = s.phase === 'final';
+      if (s.seq.reveal !== p.seq.reveal) add(inFinal ? 'finalReveal' : 'reveal');
+      if (s.seq.strike !== p.seq.strike) add(inFinal ? 'finalStrike' : 'strike');
       if (s.seq.repeat !== p.seq.repeat) add('repeat');
       if (s.first !== null && p.first === null && s.roundN === p.roundN) add('buzzIn');
       if (s.phase === 'decision' && p.phase !== 'decision') add('decision', 500);
