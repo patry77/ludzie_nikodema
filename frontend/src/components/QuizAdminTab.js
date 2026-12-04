@@ -179,14 +179,18 @@ const QuizAdminTab = () => {
     const response = await fetch(`${API_URL}/questions`, { headers: authHeaders() });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać pytań');
-    return [...(data.questions || [])].sort((a, b) => String(b.dodano).localeCompare(String(a.dodano)));
+    const own = [...(data.questions || [])].sort((a, b) => String(b.dodano).localeCompare(String(a.dodano)));
+    // wbudowane pytania (tylko do podgladu) - brak ich nie psuje listy wlasnych
+    const bi = await fetch(`${API_URL}/games/builtin-questions`, { headers: authHeaders() }).then((r) => r.json()).catch(() => ({}));
+    return [...own, ...(bi.questions || [])];
   }, []);
 
   const fetchAnswers = useCallback(async () => {
     const response = await fetch(`${API_URL}/questions?answers=1`, { headers: authHeaders() });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać odpowiedzi');
-    return Object.fromEntries((data.questions || []).map((q) => [q.id, q]));
+    const bi = await fetch(`${API_URL}/games/builtin-questions?answers=1`, { headers: authHeaders() }).then((r) => r.json()).catch(() => ({}));
+    return Object.fromEntries([...(data.questions || []), ...(bi.questions || [])].map((q) => [q.id, q]));
   }, []);
 
   const load = useCallback(async () => {
@@ -213,17 +217,19 @@ const QuizAdminTab = () => {
     setPage(1);
   }, [search, typFilter, mediaFilter, insideFilter, bankFilter]);
 
+  const ownQuestions = useMemo(() => questions.filter((q) => !q.builtin), [questions]);
+  const builtinCount = useMemo(() => ({ sample: questions.filter((q) => q.builtin === 'sample').length, music: questions.filter((q) => q.builtin === 'music').length }), [questions]);
   const stats = useMemo(
     () => ({
-      total: questions.length,
-      abcd: questions.filter((q) => q.typ === 'abcd').length,
-      otwarte: questions.filter((q) => q.typ === 'otwarte').length,
-      muzyka: questions.filter((q) => q.media === 'muzyka').length,
-      wideo: questions.filter((q) => q.media === 'wideo').length,
-      zdjecie: questions.filter((q) => q.media === 'zdjecie').length,
-      inside: questions.filter((q) => q.inside).length,
+      total: ownQuestions.length,
+      abcd: ownQuestions.filter((q) => q.typ === 'abcd').length,
+      otwarte: ownQuestions.filter((q) => q.typ === 'otwarte').length,
+      muzyka: ownQuestions.filter((q) => q.media === 'muzyka').length,
+      wideo: ownQuestions.filter((q) => q.media === 'wideo').length,
+      zdjecie: ownQuestions.filter((q) => q.media === 'zdjecie').length,
+      inside: ownQuestions.filter((q) => q.inside).length,
     }),
-    [questions]
+    [ownQuestions]
   );
 
   const filtered = useMemo(() => {
@@ -234,15 +240,16 @@ const QuizAdminTab = () => {
       if ((mediaFilter === 'muzyka' || mediaFilter === 'wideo' || mediaFilter === 'zdjecie') && q.media !== mediaFilter) return false;
       if (insideFilter === 'inside' && !q.inside) return false;
       if (insideFilter === 'ogolne' && q.inside) return false;
+      if (bankFilter === 'all' ? q.builtin : bankFilter === 'builtin:sample' || bankFilter === 'builtin:music' ? `builtin:${q.builtin}` !== bankFilter : q.builtin) return false;
       if (bankFilter === 'main' && q.bank) return false;
-      if (bankFilter !== 'all' && bankFilter !== 'main' && q.bank !== bankFilter) return false;
+      if (bankFilter !== 'all' && bankFilter !== 'main' && !bankFilter.startsWith('builtin:') && q.bank !== bankFilter) return false;
       if (needle && !q.pytanie.toLowerCase().includes(needle)) return false;
       return true;
     });
   }, [questions, search, typFilter, mediaFilter, insideFilter, bankFilter]);
 
   // nazwane bazy pytan (np. "Internet") i liczba pytan w kazdej
-  const bankNames = useMemo(() => [...new Set(questions.filter((q) => q.bank).map((q) => q.bank))].sort((a, b) => a.localeCompare(b, 'pl')), [questions]);
+  const bankNames = useMemo(() => [...new Set(ownQuestions.filter((q) => q.bank).map((q) => q.bank))].sort((a, b) => a.localeCompare(b, 'pl')), [ownQuestions]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -379,7 +386,7 @@ const QuizAdminTab = () => {
             <Chip label={`📷 Zdjęcia: ${stats.zdjecie}`} />
             <Chip color="warning" label={`inside: ${stats.inside}`} />
             {bankNames.map((b) => (
-              <Chip key={b} color="info" label={`baza „${b}”: ${questions.filter((q) => q.bank === b).length}`} />
+              <Chip key={b} color="info" label={`baza „${b}”: ${ownQuestions.filter((q) => q.bank === b).length}`} />
             ))}
           </Box>
 
@@ -425,6 +432,8 @@ const QuizAdminTab = () => {
                 {bankNames.map((b) => (
                   <MenuItem key={b} value={b}>Baza „{b}”</MenuItem>
                 ))}
+                <MenuItem value="builtin:sample">Wbudowana – wiedza ogólna ({builtinCount.sample})</MenuItem>
+                <MenuItem value="builtin:music">Wbudowana – muzyczna ({builtinCount.music})</MenuItem>
               </Select>
             </FormControl>
           </Box>
@@ -465,9 +474,10 @@ const QuizAdminTab = () => {
                       {q.link && isOwnMedia(q.link) && <Chip size="small" variant="outlined" label="własny plik" />}
                       {q.inside && <Chip size="small" color="warning" label="inside" />}
                       {q.bank && <Chip size="small" color="info" label={`baza: ${q.bank}`} />}
+                      {q.builtin && <Chip size="small" variant="outlined" label={q.builtin === 'music' ? 'wbudowane – muzyczne (tylko podgląd)' : 'wbudowane (tylko podgląd)'} />}
                       {q.kategoria && <Chip size="small" variant="outlined" label={q.kategoria} />}
                       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                        {formatDate(q.dodano)}
+                        {q.dodano ? formatDate(q.dodano) : ""}
                       </Typography>
                     </Box>
                     <Typography sx={{ fontWeight: 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{q.pytanie}</Typography>
@@ -491,10 +501,10 @@ const QuizAdminTab = () => {
                     {isRevealed(q.id) && renderAnswers(q)}
                   </Box>
                   <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center' }} title="Pytanie zrozumiałe tylko dla paczki znajomych">
+                    {!q.builtin && <Box sx={{ display: 'flex', alignItems: 'center' }} title="Pytanie zrozumiałe tylko dla paczki znajomych">
                       <Typography variant="caption" sx={{ fontWeight: 700 }}>inside</Typography>
                       <Switch size="small" checked={!!q.inside} onChange={(e) => toggleInside(q, e.target.checked)} inputProps={{ 'aria-label': 'Pytanie inside' }} />
-                    </Box>
+                    </Box>}
                     {!revealAll &&
                       (revealedIds.includes(q.id) ? (
                         <IconButton aria-label="Ukryj odpowiedź" title="Ukryj odpowiedź" onClick={() => hideOne(q.id)}>
@@ -505,12 +515,16 @@ const QuizAdminTab = () => {
                           <VisibilityIcon />
                         </IconButton>
                       ))}
-                    <IconButton aria-label="Edytuj pytanie" title="Edytuj pytanie" onClick={() => openEdit(q)}>
-                      <EditIcon />
-                    </IconButton>
-                    <IconButton aria-label="Usuń pytanie" title="Usuń pytanie" onClick={() => removeQuestion(q)} className="text-red-500">
-                      <DeleteIcon />
-                    </IconButton>
+                    {!q.builtin && (
+                      <IconButton aria-label="Edytuj pytanie" title="Edytuj pytanie" onClick={() => openEdit(q)}>
+                        <EditIcon />
+                      </IconButton>
+                    )}
+                    {!q.builtin && (
+                      <IconButton aria-label="Usuń pytanie" title="Usuń pytanie" onClick={() => removeQuestion(q)} className="text-red-500">
+                        <DeleteIcon />
+                      </IconButton>
+                    )}
                   </Box>
                 </Box>
               </CardContent>

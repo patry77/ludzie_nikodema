@@ -486,6 +486,17 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
     ]);
   });
 
+  // Wbudowane pytania teleturnieju (wiedza ogolna + muzyczne) do podgladu w panelu admina; odpowiedzi tylko z ?answers=1
+  app.get('/api/games/builtin-questions', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const withAnswers = req.query.answers === '1';
+    const mark = (list, builtin) => list.map((q) => {
+      const { odp_a, odp_b, odp_c, odp_d, poprawna_odpowiedz, alt, ...rest } = q;
+      return withAnswers ? { ...q, builtin } : { ...rest, builtin };
+    });
+    res.json({ questions: [...mark(SAMPLE_QUESTIONS, 'sample'), ...mark(MUSIC_QUESTIONS, 'music')] });
+  });
+
   // Liczba pytan w banku (i ile z nich to "inside") - bez tresci, do wyboru puli przy starcie gry
   app.get('/api/games/bank-stats', async (req, res) => {
     try {
