@@ -917,7 +917,7 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
   // ---------- Pytania Familiady (wlasne, edytor w hubie) ----------
   app.get('/api/familiada/questions', (req, res) => {
     if (!requireAdmin(req, res)) return;
-    res.json({ custom: readFamQuestions(), sampleCount: FAMILIADA_SAMPLE_QUESTIONS.length });
+    res.json({ custom: readFamQuestions(), sample: FAMILIADA_SAMPLE_QUESTIONS, sampleCount: FAMILIADA_SAMPLE_QUESTIONS.length });
   });
 
   app.post('/api/familiada/questions', (req, res) => {

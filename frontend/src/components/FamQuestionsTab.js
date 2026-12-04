@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, IconButton, Pagination, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, IconButton, Pagination, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { Delete as DeleteIcon, Refresh as RefreshIcon } from '@mui/icons-material';
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
@@ -25,7 +25,8 @@ const call = async (path, options = {}) => {
 // (uzywane przez Familiade i Klamczucha) - wyszukiwanie, stronicowanie, dodawanie i usuwanie.
 const FamQuestionsTab = () => {
   const [list, setList] = useState([]);
-  const [sampleCount, setSampleCount] = useState(0);
+  const [sample, setSample] = useState([]);
+  const [bank, setBank] = useState('custom'); // 'custom' = wlasne, 'sample' = wbudowane (tylko do podgladu)
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pytanie, setPytanie] = useState('');
@@ -37,18 +38,19 @@ const FamQuestionsTab = () => {
     const res = await call('/familiada/questions');
     if (res.ok) {
       setList(res.data.custom || []);
-      setSampleCount(res.data.sampleCount || 0);
+      setSample(res.data.sample || []);
     }
   }, []);
   useEffect(() => {
     load();
   }, [load]);
 
+  const source = bank === 'sample' ? sample : list;
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
-    if (!s) return list;
-    return list.filter((q) => q.pytanie.toLowerCase().includes(s) || q.odpowiedzi.some((a) => a.tekst.toLowerCase().includes(s)));
-  }, [list, search]);
+    if (!s) return source;
+    return source.filter((q) => q.pytanie.toLowerCase().includes(s) || q.odpowiedzi.some((a) => a.tekst.toLowerCase().includes(s)));
+  }, [source, search]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const shown = filtered.slice((Math.min(page, pages) - 1) * PAGE_SIZE, Math.min(page, pages) * PAGE_SIZE);
 
@@ -84,7 +86,7 @@ const FamQuestionsTab = () => {
         <CardContent>
           <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>➕ Dodaj pytanie ankietowe</Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-            Pytania używane w Familiadzie i Kłamczuchu: 3–6 odpowiedzi, każda do 16 znaków, punkty 1–99 (zwykle sumują się do ok. 100). Wbudowanych pytań: {sampleCount}.
+            Pytania używane w Familiadzie i Kłamczuchu: 3–6 odpowiedzi, każda do 16 znaków, punkty 1–99 (zwykle sumują się do ok. 100). Wbudowanych pytań: {sample.length} (do podglądu w drugiej bazie poniżej).
           </Typography>
           <Box component="form" onSubmit={add} sx={{ display: 'grid', gap: 1.5 }}>
             <TextField label="Pytanie (np. „Wymień coś, co robimy w Wigilię”)" value={pytanie} onChange={(e) => setPytanie(e.target.value)} inputProps={{ maxLength: 200 }} fullWidth />
@@ -107,11 +109,15 @@ const FamQuestionsTab = () => {
       <Card className="glass-card">
         <CardContent>
           <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 800, flex: 1 }}>🎯 Własne pytania ({filtered.length}{filtered.length !== list.length ? ` z ${list.length}` : ''})</Typography>
+            <Typography variant="h6" sx={{ fontWeight: 800, flex: 1 }}>{bank === 'sample' ? '📚 Wbudowane' : '🎯 Własne'} pytania ({filtered.length}{filtered.length !== source.length ? ` z ${source.length}` : ''})</Typography>
+            <ToggleButtonGroup size="small" exclusive value={bank} onChange={(e, v) => { if (v) { setBank(v); setPage(1); } }} aria-label="Baza pytań">
+              <ToggleButton value="custom">Własne ({list.length})</ToggleButton>
+              <ToggleButton value="sample">Wbudowane ({sample.length})</ToggleButton>
+            </ToggleButtonGroup>
             <TextField size="small" label="Szukaj w pytaniach i odpowiedziach" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} sx={{ minWidth: 260 }} />
             <IconButton aria-label="Odśwież" onClick={load}><RefreshIcon /></IconButton>
           </Box>
-          {shown.length === 0 && <Typography sx={{ color: 'text.secondary' }}>{list.length === 0 ? 'Brak własnych pytań.' : 'Nic nie znaleziono.'}</Typography>}
+          {shown.length === 0 && <Typography sx={{ color: 'text.secondary' }}>{source.length === 0 ? 'Brak pytań w tej bazie.' : 'Nic nie znaleziono.'}</Typography>}
           <Box sx={{ display: 'grid', gap: 1 }}>
             {shown.map((q) => (
               <Box key={q.id} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', p: 1.5, borderRadius: '12px', background: 'rgba(0,0,0,0.05)' }}>
@@ -119,7 +125,7 @@ const FamQuestionsTab = () => {
                   <Typography sx={{ fontWeight: 700 }}>{q.pytanie}</Typography>
                   <Typography variant="body2" sx={{ color: 'text.secondary' }}>{q.odpowiedzi.map((a) => `${a.tekst} (${a.punkty})`).join(' · ')}</Typography>
                 </Box>
-                <IconButton aria-label="Usuń pytanie" onClick={() => remove(q)} color="error"><DeleteIcon /></IconButton>
+                {bank === 'custom' && <IconButton aria-label="Usuń pytanie" onClick={() => remove(q)} color="error"><DeleteIcon /></IconButton>}
               </Box>
             ))}
           </Box>
