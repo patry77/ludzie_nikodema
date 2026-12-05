@@ -5,7 +5,7 @@ export const KlamczuchCard = ({ onCreated }) => (
   <PartyCard
     format="klamczuch"
     title="Kłamczuch"
-    tagline="4–10 graczy · jeden z was dostaje odpowiedzi z góry"
+    tagline="4–20 graczy · jeden z was dostaje odpowiedzi z góry"
     onCreated={onCreated}
     sources={[
       { value: 'sample', label: 'Wbudowana pula pytań Familiady' },

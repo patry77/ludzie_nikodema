@@ -100,12 +100,12 @@ const RoundView = ({ state, offsetRef }) => {
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', gap: 'clamp(10px, 1.8vw, 36px)', alignItems: 'stretch' }}>
         <Ladder ladder={state.ladder} chain={Math.min(r.chain, state.ladder.length)} roundBank={r.roundBank} pot={state.pot} />
         {cur ? <QuestionBlock state={state} cur={cur} /> : <Box sx={{ flex: 1 }} />}
-        <Box sx={{ width: 'clamp(220px, 24vw, 520px)', display: 'flex', flexDirection: 'column', gap: 'clamp(3px, 0.7vh, 9px)', justifyContent: 'center' }}>
+        <Box sx={{ width: 'clamp(220px, 24vw, 520px)', display: 'flex', flexDirection: 'column', gap: r.order.length > 10 ? 'clamp(2px, 0.4vh, 6px)' : 'clamp(3px, 0.7vh, 9px)', justifyContent: 'center' }}>
           {r.order.map((id) => {
             const p = playerOf(state, id);
             const s = r.stats[id] || {};
             return (
-              <TvPlayerRow key={id} state={state} p={p} highlight={cur && cur.playerId === id}>
+              <TvPlayerRow key={id} state={state} p={p} compact={r.order.length > 10} highlight={cur && cur.playerId === id}>
                 <span style={{ color: '#7dff9d', fontWeight: 800 }}>{s.correct || 0}✔</span>
                 <span style={{ color: '#ff9b9b', fontWeight: 800 }}>{s.wrong || 0}✘</span>
                 {s.banked > 0 && <span style={{ color: 'var(--gold)', fontWeight: 800 }}>💰{s.banked}</span>}
@@ -136,11 +136,11 @@ const RoundEndView = ({ state }) => {
       <Typography sx={{ textAlign: 'center', fontSize: 'clamp(1.1rem, 2.4vw, 3rem)', fontWeight: 800 }}>
         💰 Do banku trafia <span style={{ color: 'var(--gold)' }}>{sum.roundBank}</span> · w grze: <span style={{ color: 'var(--gold)' }}>{sum.pot}</span>
       </Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: rows.length > 6 ? '1fr 1fr' : '1fr', gap: 'clamp(4px, 0.9vh, 12px) clamp(10px, 1.4vw, 24px)' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length > 12 ? 3 : rows.length > 6 ? 2 : 1}, minmax(0, 1fr))`, gap: 'clamp(4px, 0.9vh, 12px) clamp(10px, 1.4vw, 24px)' }}>
         {rows.map((x) => {
           const p = playerOf(state, x.playerId);
           return (
-            <TvPlayerRow key={x.playerId} state={state} p={p}>
+            <TvPlayerRow key={x.playerId} state={state} p={p} compact={rows.length > 12}>
               {x.playerId === sum.strongestId && <span title="Najsilniejsze ogniwo">💪</span>}
               {x.playerId === sum.weakestId && <span title="Najsłabsze ogniwo">🐌</span>}
               <span style={{ color: '#7dff9d', fontWeight: 800 }}>{x.correct}✔</span>
@@ -208,9 +208,9 @@ const FinalView = ({ state }) => {
         {win ? 'zgarnia ' : 'W banku zostało '}<span style={{ color: 'var(--gold)' }}>{r.pot}</span> pkt
       </Typography>
       {runner && r.duel && <Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(1rem, 1.8vw, 2.2rem)' }}>Pojedynek: {win.name} {r.duel.score[win.id]} : {r.duel.score[runner.id]} {runner.name}{r.duel.suddenDeath ? ' (po nagłej śmierci)' : ''}</Typography>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: r.ranking.length > 6 ? '1fr 1fr' : '1fr', gap: 'clamp(3px, 0.8vh, 10px) clamp(10px, 1.4vw, 24px)', width: 'min(1100px, 96%)' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${r.ranking.length > 12 ? 3 : r.ranking.length > 6 ? 2 : 1}, minmax(0, 1fr))`, gap: 'clamp(3px, 0.8vh, 10px) clamp(10px, 1.4vw, 24px)', width: 'min(1100px, 96%)' }}>
         {r.ranking.map((x) => (
-          <TvPlayerRow key={x.id} state={state} p={playerOf(state, x.id)}>
+          <TvPlayerRow key={x.id} state={state} p={playerOf(state, x.id)} compact={r.ranking.length > 12}>
             <span style={{ color: 'var(--gold)', fontWeight: 800 }}>{x.rank}.</span>
           </TvPlayerRow>
         ))}

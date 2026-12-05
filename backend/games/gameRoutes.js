@@ -480,7 +480,7 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
         id: fam.FORMAT_ID,
         label: 'Familiada',
         minPlayers: 0,
-        maxPlayers: 10,
+        maxPlayers: 20,
         defaults: fam.DEFAULT_CONFIG,
       },
     ]);

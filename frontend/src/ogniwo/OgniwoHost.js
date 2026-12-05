@@ -95,10 +95,10 @@ const OgniwoHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
               <Button variant="contained" size="large" onClick={() => act('start')} disabled={busy || state.players.length < 3} sx={goldBtn}>
                 ▶ Start gry ({state.players.length} graczy)
               </Button>
-              <Button variant="outlined" onClick={() => act('addBot')} disabled={busy || state.players.length >= 12} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>🤖 Dodaj bota</Button>
+              <Button variant="outlined" onClick={() => act('addBot')} disabled={busy || state.players.length >= 20} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>🤖 Dodaj bota</Button>
             </Box>
             <Typography variant="body2" sx={{ color: 'var(--ink-dim)', mt: 2 }}>
-              Potrzeba co najmniej 3 graczy (maks. 12). Pula pytań: {state.poolSize}
+              Potrzeba co najmniej 3 graczy (maks. 20). Pula pytań: {state.poolSize}
               {state.insideIncluded === true && ' · z pytaniami „inside”'}
               {state.insideIncluded === false && ' · bez pytań „inside”'}
             </Typography>

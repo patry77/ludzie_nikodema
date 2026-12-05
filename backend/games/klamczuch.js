@@ -11,7 +11,7 @@
 const { v4: uuidv4 } = require('uuid');
 
 const FORMAT_ID = 'klamczuch';
-const MAX_PLAYERS = 10;
+const MAX_PLAYERS = 20;
 const MIN_PLAYERS = 4;
 
 const DEFAULT_CONFIG = {

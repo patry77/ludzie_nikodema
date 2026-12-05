@@ -105,7 +105,7 @@ export const OgniwoCard = ({ onCreated }) => (
   <PartyCard
     format="ogniwo"
     title="Najsłabsze ogniwo"
-    tagline="3–12 graczy · odpowiadacie po kolei, potem głosujecie, kto odpada"
+    tagline="3–20 graczy · odpowiadacie po kolei, potem głosujecie, kto odpada"
     usesBank
     onCreated={onCreated}
     sources={[

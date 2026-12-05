@@ -62,7 +62,7 @@ const AnswerView = ({ state, offsetRef }) => {
             const p = playerOf(state, id);
             const pts = r.scores[id];
             return (
-              <TvPlayerRow key={id} state={state} p={p} highlight={cur && cur.playerId === id}>
+              <TvPlayerRow key={id} state={state} p={p} compact={r.order.length > 10} highlight={cur && cur.playerId === id}>
                 {pts !== null && pts !== undefined && <span style={{ color: pts > 0 ? '#7dff9d' : '#ff9b9b', fontWeight: 800 }}>{pts > 0 ? `+${pts}` : 'pudło'}</span>}
                 <span style={{ color: 'var(--gold)', fontWeight: 800, minWidth: '2.6em', textAlign: 'right' }}>{p.score}</span>
               </TvPlayerRow>
@@ -89,7 +89,7 @@ const RoundEndView = ({ state }) => {
         </Box>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'clamp(3px, 0.8vh, 10px)' }}>
           {rows.map((x) => (
-            <TvPlayerRow key={x.playerId} state={state} p={playerOf(state, x.playerId)}>
+            <TvPlayerRow key={x.playerId} state={state} p={playerOf(state, x.playerId)} compact={rows.length > 10}>
               <span style={{ color: 'var(--ink-dim)', fontSize: '0.8em', maxWidth: '40%' }}>{x.text ? x.text : 'pudło'}</span>
               <span style={{ color: x.points > 0 ? '#7dff9d' : '#ff9b9b', fontWeight: 800 }}>{x.points > 0 ? `+${x.points}` : '0'}</span>
               <span style={{ color: 'var(--gold)', fontWeight: 800, minWidth: '2.6em', textAlign: 'right' }}>{playerOf(state, x.playerId).score}</span>

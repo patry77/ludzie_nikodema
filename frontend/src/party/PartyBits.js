@@ -186,17 +186,17 @@ export const TvFrame = ({ state, title, subtitle, children, lobbyHint }) => {
 };
 
 // Wiersz gracza na TV (avatar + imie + dodatki z prawej)
-export const TvPlayerRow = ({ state, p, highlight, dim, children, size = 'clamp(22px, 4vh, 48px)' }) => (
+export const TvPlayerRow = ({ state, p, highlight, dim, children, compact, size }) => (
   <Box
     sx={{
       display: 'flex',
       alignItems: 'center',
       gap: 'clamp(6px, 0.8vw, 14px)',
-      minHeight: 'clamp(30px, 6vh, 64px)',
+      minHeight: compact ? 'clamp(20px, 3.2vh, 38px)' : 'clamp(30px, 6vh, 64px)',
       px: 'clamp(6px, 0.9vw, 16px)',
       borderRadius: '12px',
       minWidth: 0,
-      fontSize: 'clamp(0.85rem, min(1.4vw, 2.6vh), 1.8rem)',
+      fontSize: compact ? 'clamp(0.7rem, min(1.1vw, 2vh), 1.3rem)' : 'clamp(0.85rem, min(1.4vw, 2.6vh), 1.8rem)',
       background: highlight ? 'linear-gradient(90deg, rgba(var(--accent-rgb),0.4), rgba(255,255,255,0.1))' : 'rgba(255,255,255,0.07)',
       border: highlight ? '2px solid var(--gold)' : '1px solid rgba(255,255,255,0.08)',
       boxShadow: highlight ? '0 0 22px rgba(var(--accent-rgb),0.55)' : 'none',
@@ -204,7 +204,7 @@ export const TvPlayerRow = ({ state, p, highlight, dim, children, size = 'clamp(
       transition: 'opacity .3s, box-shadow .3s',
     }}
   >
-    <Avatar code={state.code} player={p} size={size} badge={false} />
+    <Avatar code={state.code} player={p} size={size || (compact ? 'clamp(16px, 2.6vh, 32px)' : 'clamp(22px, 4vh, 48px)')} badge={false} />
     <Typography noWrap component="span" sx={{ flex: 1, minWidth: 0, textAlign: 'left', fontWeight: 700, fontSize: 'inherit', textDecoration: dim ? 'line-through' : 'none' }}>{p.name}</Typography>
     {children}
   </Box>
@@ -230,6 +230,9 @@ export const BigTimer = ({ left, total, label }) => {
   );
 };
 
+// Liczba kolumn listy graczy zalezna od liczby osob
+export const listCols = (n) => (n > 12 ? 3 : n > 5 ? 2 : 1);
+
 // Wyniki glosowania na TV: kto na kogo glosowal + wynik
 export const VoteReveal = ({ state, ve, title, resultLine }) => {
   const rows = state.players.filter((p) => ve.tally[p.id] !== undefined);
@@ -242,11 +245,11 @@ export const VoteReveal = ({ state, ve, title, resultLine }) => {
         <Typography className="gold-text neon-title" sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(2rem, min(6.5vw, 10vh), 7rem)', lineHeight: 1.05 }}>{out.name}</Typography>
       </Box>
       {resultLine && <Typography sx={{ fontSize: 'clamp(1.1rem, 2.4vw, 3rem)', fontWeight: 800, textAlign: 'center' }}>{resultLine}</Typography>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: rows.length > 6 ? '1fr 1fr' : '1fr', gap: 'clamp(4px, 0.8vh, 10px) clamp(10px, 1.4vw, 24px)', width: 'min(1200px, 96%)' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length > 12 ? 3 : rows.length > 6 ? 2 : 1}, minmax(0, 1fr))`, gap: 'clamp(4px, 0.8vh, 10px) clamp(10px, 1.4vw, 24px)', width: 'min(1200px, 96%)' }}>
         {[...rows].sort((a, b) => ve.tally[b.id] - ve.tally[a.id]).map((p) => {
           const voters = ve.votes.filter((v) => v.targetId === p.id).map((v) => nameOf(state, v.voterId));
           return (
-            <TvPlayerRow key={p.id} state={state} p={p} highlight={p.id === ve.eliminatedId}>
+            <TvPlayerRow key={p.id} state={state} p={p} compact={rows.length > 12} highlight={p.id === ve.eliminatedId}>
               <Typography component="span" sx={{ color: 'var(--ink-dim)', fontSize: '0.8em', maxWidth: '45%' }} noWrap>{voters.join(', ')}</Typography>
               <Typography component="span" sx={{ fontWeight: 800, color: 'var(--gold)', minWidth: '2em', textAlign: 'right', fontSize: '1.2em' }}>{ve.tally[p.id]}</Typography>
             </TvPlayerRow>
@@ -266,9 +269,9 @@ export const VoteWait = ({ state, left, total, title, hint }) => {
       <BigTimer left={left} total={total} label={`🗳 ${voted.size}/${act.length}`} />
       <Typography className="gold-text neon-title" sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, textAlign: 'center', fontSize: 'clamp(1.6rem, min(4.6vw, 8vh), 5rem)', lineHeight: 1.1 }}>{title}</Typography>
       {hint && <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)', fontSize: 'clamp(1rem, 1.8vw, 2.2rem)' }}>{hint}</Typography>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: act.length > 5 ? '1fr 1fr' : '1fr', gap: 'clamp(4px, 1vh, 12px) clamp(10px, 1.4vw, 24px)' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${listCols(act.length)}, minmax(0, 1fr))`, gap: 'clamp(4px, 1vh, 12px) clamp(10px, 1.4vw, 24px)' }}>
         {act.map((p) => (
-          <TvPlayerRow key={p.id} state={state} p={p}>
+          <TvPlayerRow key={p.id} state={state} p={p} compact={act.length > 12}>
             <span>{voted.has(p.id) ? '✅' : '⏳'}</span>
           </TvPlayerRow>
         ))}

@@ -10,7 +10,7 @@
 const { v4: uuidv4 } = require('uuid');
 
 const FORMAT_ID = 'ogniwo';
-const MAX_PLAYERS = 12;
+const MAX_PLAYERS = 20;
 const MIN_PLAYERS = 3;
 const LADDER = [20, 50, 100, 200, 300, 450, 600, 800, 1000];
 
