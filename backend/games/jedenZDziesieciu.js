@@ -2,7 +2,7 @@
 // Silnik teleturnieju "1 z 10" (format "Fifteen to One").
 //
 // Zasady odtworzone na podstawie opisu formatu:
-//  - 10 graczy (stanowiska 1-10), kazdy ma 3 szanse. Szanse traci sie za zla odpowiedz lub brak odpowiedzi w czasie.
+//  - do 20 graczy (stanowiska 1-20), kazdy ma 3 szanse. Szanse traci sie za zla odpowiedz lub brak odpowiedzi w czasie.
 //  - Etap I:  dwie kolejki pytan, po jednym pytaniu dla kazdego gracza w kolejnosci numerow. Dobra odpowiedz ratuje przed
 //             utrata szansy. Kto nie odpowie dobrze na zadne z dwoch pytan - odpada. Kto odpowie na jedno - gra dalej z 2 szansami,
 //             na oba - z 3 szansami.
@@ -22,7 +22,9 @@
 const { v4: uuidv4 } = require('uuid');
 
 const FORMAT_ID = 'jeden-z-dziesieciu';
-const MAX_PLAYERS = 10;
+const MAX_PLAYERS = 20;
+// Studio dzieli sie na dwie polowy numerow stanowisk (dla 10 graczy: 1-5 i 6-10); polowa = polowa najwyzszego zajetego numeru
+const halfSeat = (game) => Math.ceil(Math.max(2, ...game.players.map((p) => p.seat)) / 2);
 const MIN_PLAYERS = 2;
 const START_LIVES = 3;
 const FINALISTS = 3;
@@ -132,7 +134,7 @@ function addLog(game, text, kind) {
 
 function addPlayer(game, { name, isBot }) {
   if (game.status !== 'lobby') throw new Error('Gra już trwa - nie można dołączyć');
-  if (game.players.length >= MAX_PLAYERS) throw new Error('Komplet graczy (10)');
+  if (game.players.length >= MAX_PLAYERS) throw new Error(`Komplet graczy (${MAX_PLAYERS})`);
   const clean = String(name || '').trim().slice(0, 24);
   if (!clean) throw new Error('Podaj imię');
   if (game.players.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
@@ -283,7 +285,8 @@ function designationTargets(game, byIdValue) {
   if (game.stage === 3) return al.map((p) => p.id); // w finale mozna wskazac tez siebie
   let list = al.filter((p) => p.id !== byIdValue);
   if (game.s2 && !game.s2.firstDone && holder) {
-    const opposite = list.filter((p) => (holder.seat <= 5 ? p.seat >= 6 : p.seat <= 5));
+    const half = halfSeat(game);
+    const opposite = list.filter((p) => (holder.seat <= half ? p.seat > half : p.seat <= half));
     if (opposite.length) list = opposite;
   }
   return list.map((p) => p.id);
@@ -443,7 +446,7 @@ function designate(game, byPlayerId, targetId, now) {
     throw new Error('Nie możesz teraz wskazać gracza');
   }
   if (!a.allowedIds.includes(targetId)) {
-    throw new Error(game.stage === 2 && a.first ? 'Pierwsze wyznaczenie musi być na przeciwną stronę studia (1–5 ↔ 6–10)' : 'Tego gracza nie można wskazać');
+    throw new Error(game.stage === 2 && a.first ? 'Pierwsze wyznaczenie musi być na przeciwną stronę studia (przeciwna połowa numerów)' : 'Tego gracza nie można wskazać');
   }
   const holder = byId(game, byPlayerId);
   const target = byId(game, targetId);

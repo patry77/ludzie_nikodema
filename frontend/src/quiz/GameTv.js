@@ -28,29 +28,29 @@ const Lobby = ({ state }) => (
   <Box sx={{ flex: 1, display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, gap: 'clamp(16px, 3vw, 60px)', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
     <Box className="pop-in">
       <Typography sx={{ color: 'var(--gold)', letterSpacing: 6, textTransform: 'uppercase', fontSize: 'clamp(0.9rem, 1.4vw, 1.6rem)' }}>Dołącz z telefonu</Typography>
-      <Typography className="gold-text neon-title" sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(4rem, 12vw, 12rem)', letterSpacing: 'clamp(6px, 1.4vw, 24px)', lineHeight: 1 }}>
+      <Typography className="gold-text neon-title" sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: state.players.length > 10 ? 'clamp(3.5rem, 8.5vw, 9rem)' : 'clamp(4rem, 12vw, 12rem)', letterSpacing: 'clamp(6px, 1.4vw, 24px)', lineHeight: 1 }}>
         {state.code}
       </Typography>
       <Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(1rem, 1.6vw, 2rem)', mt: 1 }}>
         Zeskanuj kod QR lub wejdź na stronę i wpisz kod
       </Typography>
-      <Typography sx={{ color: 'var(--ink)', fontWeight: 700, fontSize: 'clamp(0.9rem, 1.5vw, 1.8rem)', wordBreak: 'break-all' }}>{joinUrl(state.code)}</Typography>
+      <Typography sx={{ color: 'var(--ink)', fontWeight: 700, fontSize: 'clamp(0.9rem, 1.5vw, 1.8rem)', wordBreak: 'break-all', maxWidth: state.players.length > 10 ? '26vw' : undefined }}>{joinUrl(state.code)}</Typography>
     </Box>
     <Box className="pop-in glow-pulse" sx={{ p: 2, borderRadius: '20px', background: '#fff', animationDelay: '0.15s' }}>
       <QRCodeSVG value={joinUrl(state.code)} size={Math.min(320, Math.round(window.innerWidth * 0.25) || 240)} level="M" />
     </Box>
-    <Box sx={{ width: { xs: '100%', lg: 'clamp(260px, 26vw, 520px)' } }}>
+    <Box sx={{ width: { xs: '100%', lg: state.players.length > 14 ? 'clamp(380px, 38vw, 760px)' : state.players.length > 8 ? 'clamp(340px, 34vw, 680px)' : 'clamp(260px, 26vw, 520px)' } }}>
       <Typography sx={{ color: 'var(--gold)', fontWeight: 800, mb: 1, fontSize: 'clamp(1rem, 1.6vw, 2rem)' }}>
-        Gracze ({state.players.length}/10)
+        Gracze ({state.players.length}/20)
       </Typography>
-      <Box sx={{ display: 'grid', gap: 1 }}>
+      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: state.players.length > 14 ? 'repeat(3, minmax(0, 1fr))' : state.players.length > 8 ? 'repeat(2, minmax(0, 1fr))' : '1fr' }}>
         {state.players.map((p, i) => (
           <Box key={p.id} className="pop-in" sx={{ animationDelay: '0.05s' }}>
             <Box className="float-name" sx={{ animationDelay: `${(i % 5) * 0.4}s` }}>
-              <HexBar minHeight={46}>
+              <HexBar minHeight={state.players.length > 10 ? 38 : 46}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                  <Avatar code={state.code} player={p} size="clamp(34px, 3vw, 56px)" />
-                  <Typography sx={{ fontWeight: 700, fontSize: 'clamp(0.95rem, 1.5vw, 1.8rem)' }}>
+                  <Avatar code={state.code} player={p} size={state.players.length > 10 ? 'clamp(26px, 2.2vw, 42px)' : 'clamp(34px, 3vw, 56px)'} />
+                  <Typography noWrap sx={{ fontWeight: 700, minWidth: 0, fontSize: state.players.length > 10 ? 'clamp(0.8rem, 1.15vw, 1.4rem)' : 'clamp(0.95rem, 1.5vw, 1.8rem)' }}>
                     {p.hasPhoto ? '' : <Box component="span" sx={{ color: 'var(--primary-light)', mr: 1 }}>{p.seat}.</Box>}
                     {p.name}
                   </Typography>
@@ -262,7 +262,7 @@ const GameTv = ({ state, offsetRef }) => {
                 <span className="bounce">☝</span> {playerName(state, state.awaiting.byId)} wskazuje przeciwnika...
               </Typography>
               {state.awaiting.first && state.stage === 2 && (
-                <Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(1rem, 1.6vw, 2rem)' }}>Pierwsze wyznaczenie – na przeciwną stronę studia (1–5 ↔ 6–10)</Typography>
+                <Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(1rem, 1.6vw, 2rem)' }}>Pierwsze wyznaczenie – na przeciwną stronę studia (numery 1–{Math.ceil(Math.max(...state.players.map((p) => p.seat)) / 2)} ↔ reszta)</Typography>
               )}
               <Box sx={{ maxWidth: 600, mx: 'auto', mt: 2 }}>
                 <TimerBar left={designLeft} total={state.config.designateSeconds} />

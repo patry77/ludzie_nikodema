@@ -138,7 +138,19 @@ const Podium = ({ player, stage, code, offset }) => {
 
 // Rzad stanowisk na dole ekranu (lekki luk jak w studiu)
 const TvPodiums = ({ state }) => {
-  const n = state.players.length;
+  // powyzej 10 graczy stanowiska ida w dwoch rzedach (inaczej nie zmieszcza sie na ekranie)
+  const rows = state.players.length > 10 ? [state.players.slice(0, Math.ceil(state.players.length / 2)), state.players.slice(Math.ceil(state.players.length / 2))] : [state.players];
+  return (
+    <Box sx={{ width: '100%', position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: rows.length > 1 ? 'clamp(2px, 0.4vw, 8px)' : 0, ...(rows.length > 1 ? { zoom: 0.78 } : {}) }}>
+      {rows.map((row, ri) => (
+        <PodiumRow key={ri} players={row} state={state} />
+      ))}
+    </Box>
+  );
+};
+
+const PodiumRow = ({ players, state }) => {
+  const n = players.length;
   return (
     <Box
       sx={{
@@ -156,7 +168,7 @@ const TvPodiums = ({ state }) => {
         '@media (max-height: 600px)': { zoom: 0.55 },
       }}
     >
-      {state.players.map((p, i) => {
+      {players.map((p, i) => {
         const x = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0;
         return <Podium key={p.id} player={p} stage={state.stage} code={state.code} offset={Math.round(x * x * 16)} />;
       })}

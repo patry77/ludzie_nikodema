@@ -180,7 +180,7 @@ const FormatCard = ({ onCreated }) => {
       </Box>
       <Box component="ul" sx={{ color: 'var(--ink-dim)', pl: 3, m: 0, lineHeight: 1.7 }}>
         <li>Każdy gracz ma <strong style={{ color: 'var(--ink)' }}>3 szanse</strong> – traci je za złą odpowiedź lub brak odpowiedzi w czasie.</li>
-        <li><strong style={{ color: 'var(--ink)' }}>Etap I:</strong> dwie kolejki pytań po numerach 1–10. Kto nie odpowie dobrze ani razu – odpada.</li>
+        <li><strong style={{ color: 'var(--ink)' }}>Etap I:</strong> dwie kolejki pytań po numerach stanowisk. Kto nie odpowie dobrze ani razu – odpada.</li>
         <li><strong style={{ color: 'var(--ink)' }}>Etap II:</strong> dobra odpowiedź daje prawo wskazania, kto odpowiada dalej (pierwsze wskazanie – na przeciwną stronę studia). Gramy do trzech osób.</li>
         <li><strong style={{ color: 'var(--ink)' }}>Finał:</strong> do 40 pytań, odpowiada najszybszy po zgłoszeniu; punkty, wskazywanie, zwycięzca – ostatni z szansami lub najwięcej punktów.</li>
         <li>Pytania ABCD, otwarte, muzyczne i wideo – wszystkie rodzaje pasują.</li>

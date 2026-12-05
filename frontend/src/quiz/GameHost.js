@@ -135,8 +135,8 @@ const GameHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
         {state.status === 'lobby' && (
           <Panel title="Przed startem">
             <Typography sx={{ color: 'var(--ink-dim)', mb: 2, lineHeight: 1.6 }}>
-              Uczestnicy dołączają z telefonów (kod <strong style={{ color: 'var(--gold)' }}>{state.code}</strong> albo kod QR na widoku TV). Potrzeba co najmniej 2 graczy, maksymalnie 10.
-              Etap I: dwie kolejki pytań po numerach 1–10, potem etap II (wyznaczanie) aż zostanie trzech graczy, na koniec finał.
+              Uczestnicy dołączają z telefonów (kod <strong style={{ color: 'var(--gold)' }}>{state.code}</strong> albo kod QR na widoku TV). Potrzeba co najmniej 2 graczy, maksymalnie 20.
+              Etap I: dwie kolejki pytań po numerach stanowisk, potem etap II (wyznaczanie) aż zostanie trzech graczy, na koniec finał.
             </Typography>
             <Settings config={state.config} onChange={(patch) => act('config', { config: patch })} disabled={busy} showBots={state.test} />
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 3 }}>
@@ -144,7 +144,7 @@ const GameHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
                 sx={{ background: 'linear-gradient(120deg, var(--gold-light), var(--gold) 55%, var(--gold-deep))', color: '#1a1205', fontWeight: 800 }}>
                 ▶ Start gry ({state.players.length} {state.players.length === 1 ? 'gracz' : 'graczy'})
               </Button>
-              <Button variant="outlined" onClick={() => act('addBot')} disabled={busy || state.players.length >= 10} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>
+              <Button variant="outlined" onClick={() => act('addBot')} disabled={busy || state.players.length >= 20} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>
                 🤖 Dodaj bota
               </Button>
             </Box>
@@ -269,7 +269,7 @@ const GameHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
 
       {/* ---- PRAWA KOLUMNA: gracze i przebieg ---- */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-        <Panel title={`Gracze (${state.players.length}/10)`}>
+        <Panel title={`Gracze (${state.players.length}/20)`}>
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
             {state.players.map((p) => (
               <Box key={p.id} sx={{ position: 'relative' }}>
