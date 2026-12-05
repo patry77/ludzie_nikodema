@@ -38,7 +38,7 @@ export const FamJoinForm = ({ code, teams, onSubmit, joining, error }) => {
             const c = teamColor(t);
             const sel = team === t.idx;
             return (
-              <Button key={t.idx} onClick={() => setTeam(t.idx)} disabled={t.members.length >= 5} sx={{ py: 1.4, fontWeight: 800, fontSize: '1.05rem', borderRadius: '14px', color: '#fff', background: sel ? c.main : 'rgba(255,255,255,0.08)', border: `2px solid ${c.main}`, boxShadow: sel ? `0 0 20px ${c.glow}` : 'none' }}>
+              <Button key={t.idx} onClick={() => setTeam(t.idx)} disabled={t.members.length >= 10} sx={{ py: 1.4, fontWeight: 800, fontSize: '1.05rem', borderRadius: '14px', color: '#fff', background: sel ? c.main : 'rgba(255,255,255,0.08)', border: `2px solid ${c.main}`, boxShadow: sel ? `0 0 20px ${c.glow}` : 'none' }}>
                 {sel ? '✔ ' : ''}
                 {t.name} ({t.members.length})
               </Button>
@@ -161,7 +161,7 @@ const FamPlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
         <Box className="glass" sx={{ p: 2, display: 'grid', gap: 1.5 }}>
           <Typography sx={{ color: GREEN, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', fontSize: '0.8rem' }}>Twoja drużyna</Typography>
           {state.teams.map((t) => (
-            <Button key={t.idx} onClick={() => act('team', { team: t.idx })} disabled={busy || t.members.length >= 5} sx={{ py: 1.3, fontWeight: 800, borderRadius: '14px', color: '#fff', background: you.team === t.idx ? teamColor(t).main : 'rgba(255,255,255,0.08)', border: `2px solid ${teamColor(t).main}` }}>
+            <Button key={t.idx} onClick={() => act('team', { team: t.idx })} disabled={busy || t.members.length >= 10} sx={{ py: 1.3, fontWeight: 800, borderRadius: '14px', color: '#fff', background: you.team === t.idx ? teamColor(t).main : 'rgba(255,255,255,0.08)', border: `2px solid ${teamColor(t).main}` }}>
               {you.team === t.idx ? '✔ ' : ''}{t.name} ({t.members.length})
             </Button>
           ))}

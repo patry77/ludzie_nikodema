@@ -70,7 +70,7 @@ const TeamTable = ({ state, team, side }) => {
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 'clamp(6px, 1vw, 18px)', minHeight: 'clamp(70px, 9vw, 170px)', alignItems: 'flex-end', px: 1 }}>
         {team.members.map((m) => (
-          <SeatedMember key={m.id} code={state.code} member={m} color={color} />
+          <SeatedMember key={m.id} code={state.code} member={m} color={color} size={team.members.length > 5 ? 'clamp(30px, 3vw, 60px)' : undefined} fontSize={team.members.length > 5 ? 'clamp(0.55rem, 0.8vw, 1rem)' : undefined} />
         ))}
         {team.members.length === 0 && <Typography sx={{ color: 'rgba(255,255,255,0.5)' }}>brak osób</Typography>}
       </Box>
@@ -166,9 +166,9 @@ const Lobby = ({ state }) => (
         return (
           <Box key={t.idx} sx={{ p: 'clamp(8px, 1.2vw, 20px)', borderRadius: '18px', background: 'rgba(0,0,0,0.4)', border: `2px solid ${color.main}`, boxShadow: `0 0 26px ${color.glow}` }}>
             <Typography sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: '#fff', fontSize: 'clamp(1.2rem, 2.6vw, 3rem)', mb: 1 }}>{t.name}</Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 'clamp(8px, 1.4vw, 24px)', minHeight: 'clamp(60px, 8vw, 150px)' }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 'clamp(4px, 0.8vw, 14px)', minHeight: 'clamp(60px, 8vw, 150px)' }}>
               {t.members.map((m) => (
-                <SeatedMember key={m.id} code={state.code} member={m} color={color} />
+                <SeatedMember key={m.id} code={state.code} member={m} color={color} size={t.members.length > 5 ? 'clamp(36px, 3.6vw, 70px)' : undefined} fontSize={t.members.length > 5 ? 'clamp(0.6rem, 0.9vw, 1.05rem)' : undefined} />
               ))}
               {t.members.length === 0 && <Typography sx={{ color: 'var(--ink-dim)', alignSelf: 'center' }}>Czekamy na zawodników...</Typography>}
             </Box>

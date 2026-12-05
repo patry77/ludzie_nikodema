@@ -1,6 +1,6 @@
 'use strict';
 // Silnik "Familiady" (Family Feud). Zasady odtworzone na podstawie opisu formatu:
-//  - Dwie druzyny (do 5 osob), kazda ma kapitana. Tablica ma 3-6 odpowiedzi z punktami (liczba ankietowanych).
+//  - Dwie druzyny (do 10 osob), kazda ma kapitana. Tablica ma 3-6 odpowiedzi z punktami (liczba ankietowanych).
 //  - Runda: POJEDYNEK (po jednym przedstawicielu z kazdej druzyny, kto pierwszy nacisnie przycisk, odpowiada):
 //      * odpowiedz z najwyzszym wynikiem (nr 1) - jego druzyna wygrywa pojedynek,
 //      * inna odpowiedz z tablicy - przeciwnik ma jedna szanse podac wyzej punktowana (wtedy to on wygrywa),
@@ -17,7 +17,7 @@
 const { v4: uuidv4 } = require('uuid');
 
 const FORMAT_ID = 'familiada';
-const MAX_TEAM_SIZE = 5;
+const MAX_TEAM_SIZE = 10;
 const MAX_ANSWER_CHARS = 16;
 const FINAL_QUESTIONS = 5;
 const LOG_LIMIT = 40;
