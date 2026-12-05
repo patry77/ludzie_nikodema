@@ -150,6 +150,7 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
     if (input.voteSeconds !== undefined) c.voteSeconds = num(input.voteSeconds, 15, 240, c.voteSeconds);
     if (input.botAccuracy !== undefined) c.botAccuracy = num(input.botAccuracy, 0.05, 0.98, c.botAccuracy);
     if (input.botSpeed !== undefined) c.botSpeed = num(input.botSpeed, 0.05, 3, c.botSpeed || 1);
+    if (input.cheaters !== undefined) c.cheaters = Math.round(num(input.cheaters, 1, 5, c.cheaters || 1));
     return c;
   }
 

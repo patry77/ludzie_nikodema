@@ -104,19 +104,20 @@ const RoundEndView = ({ state }) => {
 const FinalView = ({ state }) => {
   useFinaleConfetti();
   const r = state.result;
-  const cheater = playerOf(state, r.cheaterId);
+  const cheaters = (r.cheaterIds && r.cheaterIds.length ? r.cheaterIds : [r.cheaterId]).map((id) => playerOf(state, id));
+  const many = cheaters.length > 1;
   const honestWin = r.winner === 'honest';
-  const winnerLine = r.winner === 'honest' ? 'Wygrywają UCZCIWI!' : r.winner === 'cheater' ? 'Wygrywa KŁAMCZUCH!' : 'Koniec gry';
+  const winnerLine = r.winner === 'honest' ? 'Wygrywają UCZCIWI!' : r.winner === 'cheater' ? many ? 'Wygrywają KŁAMCZUCHY!' : 'Wygrywa KŁAMCZUCH!' : 'Koniec gry';
   const detectives = r.detectives.filter((d) => d.votes > 0).slice(0, 5);
   return (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'clamp(8px, 1.6vh, 24px)', textAlign: 'center', position: 'relative' }}>
       <Typography className="gold-text neon-title pop-in" sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(2rem, min(7vw, 11vh), 8rem)', lineHeight: 1.05 }}>{winnerLine}</Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-        <Avatar code={state.code} player={cheater} size="clamp(60px, 12vh, 180px)" badge={false} />
-        <Typography sx={{ fontSize: 'clamp(1.2rem, 2.8vw, 3.4rem)', fontWeight: 800 }}>🕵 Kłamczuchem był(a): <span style={{ color: 'var(--gold)' }}>{cheater.name}</span></Typography>
+        {cheaters.map((c) => <Avatar key={c.id} code={state.code} player={c} size={many ? 'clamp(40px, 8vh, 120px)' : 'clamp(60px, 12vh, 180px)'} badge={false} />)}
+        <Typography sx={{ fontSize: 'clamp(1.2rem, 2.8vw, 3.4rem)', fontWeight: 800 }}>🕵 {many ? 'Kłamczuchami byli' : 'Kłamczuchem był(a)'}: <span style={{ color: 'var(--gold)' }}>{cheaters.map((c) => c.name).join(', ')}</span></Typography>
       </Box>
       <Typography sx={{ fontSize: 'clamp(1.1rem, 2.2vw, 2.8rem)' }}>
-        {honestWin ? 'Kłamczuch zdemaskowany – pula ' : 'Kłamczuch ucieka z pulą '}
+        {honestWin ? (many ? 'Kłamczuchowie zdemaskowani – pula ' : 'Kłamczuch zdemaskowany – pula ') : (many ? 'Kłamczuchowie uciekają z pulą ' : 'Kłamczuch ucieka z pulą ')}
         <span style={{ color: 'var(--gold)', fontWeight: 800 }}>{r.pot}</span> pkt
       </Typography>
       {r.winner === 'honest' && r.survivors.length > 0 && <Typography sx={{ color: 'var(--ink-dim)', fontSize: 'clamp(1rem, 1.8vw, 2.2rem)' }}>Uczciwi do końca: {r.survivors.map((id) => nameOf(state, id)).join(', ')}</Typography>}
@@ -145,7 +146,7 @@ const KlamczuchTv = ({ state, offsetRef }) => {
           state={state}
           ve={ve}
           title="Odpada z gry"
-          resultLine={ve.wasCheater ? '🕵 TO BYŁ KŁAMCZUCH!' : ve.next === 'end' ? 'Był uczciwy… a kłamczuch dotarł do finału!' : 'Był uczciwy. Kłamczuch wciąż jest wśród was…'}
+          resultLine={ve.wasCheater ? (ve.cheatersLeft > 0 ? `🕵 TO BYŁ KŁAMCZUCH! Zostało ich jeszcze: ${ve.cheatersLeft}` : '🕵 TO BYŁ KŁAMCZUCH!') : ve.next === 'end' ? 'Był uczciwy… a kłamczuchowie przejęli grę!' : 'Był uczciwy. Kłamczuch wciąż jest wśród was…'}
         />
       )}
       {state.status === 'finished' && state.result && <FinalView state={state} />}

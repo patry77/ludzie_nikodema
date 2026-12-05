@@ -17,7 +17,7 @@ const RoleCard = ({ you }) => {
           <Typography sx={{ fontSize: '2.2rem' }} aria-hidden="true">{cheater ? '🕵' : '😇'}</Typography>
           <Typography variant="h5" sx={{ color: cheater ? '#ff9b9b' : '#7dff9d', fontWeight: 800 }}>{cheater ? 'Jesteś KŁAMCZUCHEM!' : 'Jesteś uczciwy(a)'}</Typography>
           <Typography sx={{ color: 'var(--ink-dim)', mt: 0.5 }}>
-            {cheater ? 'Widzisz wszystkie odpowiedzi poniżej. Zdobywaj punkty, ale nie dawaj się złapać!' : 'Odpowiadaj z głowy i obserwuj, kto zdobywa podejrzanie dużo punktów.'}
+            {cheater ? `Widzisz wszystkie odpowiedzi poniżej. Zdobywaj punkty, ale nie dawaj się złapać!${you.partners && you.partners.length ? ` Twoi wspólnicy: ${you.partners.join(', ')}.` : ''}` : 'Odpowiadaj z głowy i obserwuj, kto zdobywa podejrzanie dużo punktów.'}
           </Typography>
         </>
       ) : (
@@ -145,7 +145,7 @@ const KlamczuchPlayer = ({ state, offsetRef, act, busy, error, onResetError }) =
             {state.ve.eliminatedId === you.id ? 'Odpadasz z gry' : `Odpada: ${nameOf(state, state.ve.eliminatedId)}`}
           </Typography>
           <Typography sx={{ mt: 1, color: state.ve.wasCheater ? '#7dff9d' : 'var(--ink-dim)' }}>
-            {state.ve.wasCheater ? 'To był kłamczuch!' : state.ve.next === 'end' ? 'Był uczciwy – kłamczuch dotarł do finału.' : 'Był uczciwy. Kłamczuch wciąż jest wśród nas…'}
+            {state.ve.wasCheater ? (state.ve.cheatersLeft > 0 ? `To był kłamczuch! Zostało ich jeszcze: ${state.ve.cheatersLeft}.` : 'To był kłamczuch!') : state.ve.next === 'end' ? 'Był uczciwy – kłamczuchowie przejęli grę.' : 'Był uczciwy. Kłamczuch wciąż jest wśród nas…'}
           </Typography>
         </Box>
       )}
@@ -154,11 +154,11 @@ const KlamczuchPlayer = ({ state, offsetRef, act, busy, error, onResetError }) =
         <Box className="glass pop-in" sx={{ p: 3, textAlign: 'center' }}>
           <Typography sx={{ fontSize: '2.4rem' }} aria-hidden="true">{state.result.winner === 'cheater' ? '🕵' : '🏆'}</Typography>
           <Typography variant="h5" sx={{ color: 'var(--gold)' }}>
-            {state.result.winner === 'cheater' ? 'Wygrywa kłamczuch!' : state.result.winner === 'honest' ? 'Wygrywają uczciwi!' : 'Koniec gry'}
+            {state.result.winner === 'cheater' ? (state.result.cheaterIds && state.result.cheaterIds.length > 1 ? 'Wygrywają kłamczuchowie!' : 'Wygrywa kłamczuch!') : state.result.winner === 'honest' ? 'Wygrywają uczciwi!' : 'Koniec gry'}
           </Typography>
-          <Typography sx={{ mt: 1 }}>Kłamczuchem był(a): <strong style={{ color: 'var(--gold)' }}>{state.result.cheaterName}</strong></Typography>
+          <Typography sx={{ mt: 1 }}>{state.result.cheaterIds && state.result.cheaterIds.length > 1 ? 'Kłamczuchami byli' : 'Kłamczuchem był(a)'}: <strong style={{ color: 'var(--gold)' }}>{state.result.cheaterName}</strong></Typography>
           <Typography sx={{ color: 'var(--ink-dim)', mt: 0.5 }}>
-            {state.result.cheaterId === you.id ? (state.result.winner === 'cheater' ? 'Brawo – nikt Cię nie złapał!' : 'Tym razem Cię wykryli.') : state.result.winner === 'honest' ? 'Gratulacje, wykryliście oszusta!' : 'Oszust Was przechytrzył.'}
+            {(state.result.cheaterIds || [state.result.cheaterId]).includes(you.id) ? (state.result.winner === 'cheater' ? 'Brawo – nikt Cię nie złapał!' : 'Tym razem Cię wykryli.') : state.result.winner === 'honest' ? 'Gratulacje, wykryliście oszusta!' : 'Oszust Was przechytrzył.'}
           </Typography>
         </Box>
       )}

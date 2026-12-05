@@ -25,13 +25,16 @@ const KlamczuchHost = ({ state, offsetRef, act, busy, error, onResetError }) => 
         {state.status === 'lobby' && (
           <Panel title="Przed startem">
             <Typography sx={{ color: 'var(--ink-dim)', mb: 2, lineHeight: 1.6 }}>
-              Po starcie losowany jest jeden <strong style={{ color: 'var(--ink)' }}>kłamczuch</strong> – na swoim telefonie widzi całą tablicę odpowiedzi (jak w Familiadzie). Pozostali odpowiadają z głowy.
+              Po starcie losowani są <strong style={{ color: 'var(--ink)' }}>kłamczuchowie</strong> (liczbę ustawiasz poniżej) – na swoim telefonie każdy z nich widzi całą tablicę odpowiedzi (jak w Familiadzie). Pozostali odpowiadają z głowy.
               W każdej rundzie jedno pytanie: gracze podają po jednej odpowiedzi głosem, a Ty wskazujesz, która pozycja z tablicy pasuje (albo pudło).
-              Potem wszyscy głosują na kłamczucha – kto dostanie najwięcej głosów, odpada i ujawnia rolę. Kłamczuch w finałowej dwójce wygrywa.
+              Potem wszyscy głosują na kłamczucha – kto dostanie najwięcej głosów, odpada i ujawnia rolę. Uczciwi wygrywają, gdy odpadną wszyscy kłamczuchowie; kłamczuchowie – gdy zostaną w finałowej dwójce albo ich liczba dorówna uczciwym.
             </Typography>
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' }, gap: 1.5 }}>
               <TextField size="small" type="number" label="Czas na odpowiedź (s)" value={cfg.answerSeconds} disabled={busy} onChange={(e) => set({ answerSeconds: Number(e.target.value) })} sx={field} inputProps={{ min: 8, max: 90 }} />
               <TextField size="small" type="number" label="Czas głosowania (s)" value={cfg.voteSeconds} disabled={busy} onChange={(e) => set({ voteSeconds: Number(e.target.value) })} sx={field} inputProps={{ min: 15, max: 240 }} />
+              <TextField select size="small" label="Liczba kłamczuchów" value={cfg.cheaters || 1} disabled={busy} onChange={(e) => set({ cheaters: Number(e.target.value) })} sx={field} helperText={`przy ${state.players.length} graczach: maks. ${Math.max(1, Math.floor((state.players.length - 1) / 2))}`}>
+                {[1, 2, 3, 4, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+              </TextField>
               {state.test && (
                 <TextField select size="small" label="Skuteczność botów" value={cfg.botAccuracy} disabled={busy} onChange={(e) => set({ botAccuracy: Number(e.target.value) })} sx={field}>
                   <MenuItem value={0.3}>niska (30%)</MenuItem>
@@ -94,7 +97,7 @@ const KlamczuchHost = ({ state, offsetRef, act, busy, error, onResetError }) => 
               <Box>
                 <Typography sx={{ fontWeight: 800, fontSize: '1.3rem', mb: 0.5 }}>Odpada: <span style={{ color: 'var(--gold)' }}>{nameOf(state, state.ve.eliminatedId)}</span></Typography>
                 <Typography sx={{ mb: 2, color: state.ve.wasCheater ? '#7dff9d' : 'var(--ink-dim)' }}>
-                  {state.ve.wasCheater ? '🕵 To był kłamczuch – uczciwi wygrywają!' : state.ve.next === 'end' ? 'Był uczciwy – a kłamczuch dotarł do finałowej dwójki i wygrywa.' : 'Był uczciwy. Gramy dalej.'}
+                  {state.ve.wasCheater ? (state.ve.cheatersLeft > 0 ? `🕵 To był kłamczuch! Zostało ich jeszcze: ${state.ve.cheatersLeft}.` : '🕵 To był kłamczuch – uczciwi wygrywają!') : state.ve.next === 'end' ? 'Był uczciwy – a kłamczuchowie przejmują grę i wygrywają.' : 'Był uczciwy. Gramy dalej.'}
                   {state.ve.method === 'score' && ' (remis – odpadł ten z większą liczbą punktów)'}
                   {state.ve.method === 'random' && ' (remis – losowanie)'}
                 </Typography>
@@ -109,7 +112,7 @@ const KlamczuchHost = ({ state, offsetRef, act, busy, error, onResetError }) => 
         {state.status === 'running' && (
           <Panel title="Kto jest kłamczuchem?">
             {showCheater ? (
-              <Typography sx={{ fontWeight: 800 }}>🕵 {nameOf(state, state.cheaterId)} <Button size="small" onClick={() => setShowCheater(false)} sx={{ ml: 1, color: 'var(--ink-dim)' }}>ukryj</Button></Typography>
+              <Typography sx={{ fontWeight: 800 }}>🕵 {(state.cheaterIds || [state.cheaterId]).map((id) => nameOf(state, id)).join(', ')} <Button size="small" onClick={() => setShowCheater(false)} sx={{ ml: 1, color: 'var(--ink-dim)' }}>ukryj</Button></Typography>
             ) : (
               <Button variant="outlined" onClick={() => setShowCheater(true)} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>Pokaż (tylko dla prowadzącego)</Button>
             )}
@@ -119,9 +122,9 @@ const KlamczuchHost = ({ state, offsetRef, act, busy, error, onResetError }) => 
         {state.status === 'finished' && state.result && (
           <Panel title="Wynik">
             <Typography sx={{ fontWeight: 800, fontSize: '1.4rem', color: 'var(--gold)', mb: 1 }}>
-              {state.result.winner === 'honest' ? 'Wygrywają uczciwi' : state.result.winner === 'cheater' ? 'Wygrywa kłamczuch' : state.result.reason}
+              {state.result.winner === 'honest' ? 'Wygrywają uczciwi' : state.result.winner === 'cheater' ? 'Wygrywają kłamczuchowie' : state.result.reason}
             </Typography>
-            <Typography>🕵 Kłamczuch: <strong>{state.result.cheaterName}</strong> · pula {state.result.pot} pkt</Typography>
+            <Typography>🕵 Kłamczuch(y): <strong>{state.result.cheaterName}</strong> · pula {state.result.pot} pkt</Typography>
             <Typography sx={{ color: 'var(--ink-dim)', mt: 1 }}>
               Detektywi: {state.result.detectives.filter((d) => d.votes > 0).map((d) => `${nameOf(state, d.id)} (${d.votes}×)`).join(', ') || 'nikt nie trafił'}
             </Typography>

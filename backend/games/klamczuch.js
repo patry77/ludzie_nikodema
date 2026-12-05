@@ -19,7 +19,11 @@ const DEFAULT_CONFIG = {
   voteSeconds: 60, // czas na glosowanie
   botAccuracy: 0.6,
   botSpeed: 1,
+  cheaters: 1, // ilu kłamczuchów (1-5; w grze maks. tyle, by uczciwych było więcej)
 };
+
+const cheaterList = (game) => game.cheaterIds || (game.cheaterId ? [game.cheaterId] : []);
+const isCheater = (game, id) => cheaterList(game).includes(id);
 
 const shuffle = (arr) => {
   const a = [...arr];
@@ -49,6 +53,7 @@ function createGame({ code, test, config, pool, source }) {
     poolPos: 0,
     round: 0,
     cheaterId: null,
+    cheaterIds: [],
     pot: 0,
     eliminated: [],
     r: null,
@@ -124,7 +129,7 @@ function beginTurn(game, now) {
 function botPick(game, p) {
   const free = game.r.board.map((a, i) => ({ a, i })).filter((x) => !x.a.revealed);
   if (!free.length) return null;
-  if (p.id === game.cheaterId) {
+  if (isCheater(game, p.id)) {
     if (Math.random() < 0.2) return null;
     free.sort((x, y) => y.a.points - x.a.points);
     // czasem celowo mniej oczywista odpowiedz, zeby nie wzbudzac podejrzen
@@ -167,7 +172,9 @@ function start(game, now) {
   if (game.pool.length < 3) throw new Error('Za mało pytań w puli');
   game.status = 'running';
   game.startedAt = now;
-  game.cheaterId = game.players[Math.floor(Math.random() * game.players.length)].id;
+  const nCheat = Math.max(1, Math.min(Number(game.config.cheaters) || 1, Math.floor((game.players.length - 1) / 2)));
+  game.cheaterIds = shuffle(game.players.map((p) => p.id)).slice(0, nCheat);
+  game.cheaterId = game.cheaterIds[0];
   startRound(game, now);
 }
 
@@ -230,7 +237,11 @@ function beginVote(game, now) {
     const scored = others.map((o) => ({ id: o.id, w: (o.score || 0) * (0.3 + Math.random() * 0.9) + rand(0, 30) }));
     scored.sort((a, b) => b.w - a.w);
     let target = scored[0].id;
-    if (p.id === game.cheaterId) target = others[Math.floor(Math.random() * others.length)].id;
+    if (isCheater(game, p.id)) {
+      const pool = others.filter((o) => !isCheater(game, o.id));
+      const from = pool.length ? pool : others;
+      target = from[Math.floor(Math.random() * from.length)].id;
+    }
     botPlan[p.id] = { at: now + rand(3000, Math.max(5000, game.config.voteSeconds * 600)) * (game.config.botSpeed || 1), target };
   }
   game.phase = 'vote';
@@ -272,13 +283,14 @@ function resolveVote(game, now) {
   // punkty "detektywa" za glos na prawdziwego klamczuche
   const votes = Object.entries(game.v.votes).map(([voterId, targetId]) => ({ voterId, targetId }));
   votes.forEach((v) => {
-    if (v.targetId === game.cheaterId) {
+    if (isCheater(game, v.targetId)) {
       const vp = byId(game, v.voterId);
       if (vp) vp.detective += 1;
     }
   });
-  const caught = out.id === game.cheaterId;
+  const caught = isCheater(game, out.id);
   const left = actives(game).length;
+  const cheatersLeft = actives(game).filter((p) => isCheater(game, p.id)).length;
   game.ve = {
     eliminatedId: out.id,
     wasCheater: caught,
@@ -286,7 +298,8 @@ function resolveVote(game, now) {
     method,
     tied: tied.length > 1 ? tied.map((p) => p.id) : [],
     votes,
-    next: caught ? 'end' : left <= 2 ? 'end' : 'round',
+    cheatersLeft,
+    next: cheatersLeft === 0 ? 'end' : left <= 2 || cheatersLeft * 2 >= left ? 'end' : 'round',
   };
   game.phase = 'voteEnd';
 }
@@ -297,7 +310,11 @@ function advance(game, now) {
   if (game.phase === 'roundEnd') return beginVote(game, now);
   if (game.phase === 'vote') return resolveVote(game, now);
   if (game.phase === 'voteEnd') {
-    if (game.ve.next === 'end') return finish(game, now, game.ve.wasCheater ? 'Kłamczuch wykryty' : 'Kłamczuch dotrwał do końca', game.ve.wasCheater ? 'honest' : 'cheater');
+    if (game.ve.next === 'end') {
+      const many = cheaterList(game).length > 1;
+      const honest = game.ve.cheatersLeft === 0;
+      return finish(game, now, honest ? (many ? 'Wszyscy kłamczuchowie wykryci' : 'Kłamczuch wykryty') : many ? 'Kłamczuchowie przejęli grę' : 'Kłamczuch dotrwał do końca', honest ? 'honest' : 'cheater');
+    }
     return startRound(game, now);
   }
   throw new Error('Nie można teraz przejść dalej');
@@ -307,16 +324,17 @@ function finish(game, now, reason, winner) {
   game.status = 'finished';
   game.finishedAt = now;
   const survivors = actives(game).map((p) => p.id);
-  const cheater = byId(game, game.cheaterId);
+  const cheaters = cheaterList(game).map((id) => byId(game, id)).filter(Boolean);
   const detectives = [...game.players]
-    .filter((p) => p.id !== game.cheaterId)
+    .filter((p) => !isCheater(game, p.id))
     .sort((a, b) => b.detective - a.detective || b.score - a.score)
     .map((p) => ({ id: p.id, votes: p.detective }));
   game.result = {
     reason: reason || '',
     winner: winner || null, // honest | cheater | null (przerwana)
     cheaterId: game.cheaterId,
-    cheaterName: cheater ? cheater.name : '',
+    cheaterIds: [...cheaterList(game)],
+    cheaterName: cheaters.map((c) => c.name).join(', '),
     survivors,
     pot: game.pot,
     detectives,
@@ -402,7 +420,7 @@ function playerView(game, p, revealRole) {
     eliminatedRound: p.eliminatedRound,
   };
   // rola jest jawna dopiero po odpadnieciu (albo na koncu gry)
-  if (revealRole || !p.active) out.wasCheater = p.id === game.cheaterId;
+  if (revealRole || !p.active) out.wasCheater = isCheater(game, p.id);
   return out;
 }
 
@@ -447,12 +465,14 @@ function viewFor(game, role, player, now) {
   if (isHost) {
     view.poolSize = game.pool.length;
     view.cheaterId = game.cheaterId;
+    view.cheaterIds = cheaterList(game);
   }
   if (role === 'player' && player) {
     const you = playerView(game, player, finished);
-    you.role = game.status === 'lobby' ? null : player.id === game.cheaterId ? 'cheater' : 'honest';
+    you.role = game.status === 'lobby' ? null : isCheater(game, player.id) ? 'cheater' : 'honest';
     you.isTurn = !!(game.phase === 'answer' && r && r.cur && r.cur.playerId === player.id);
     you.vote = game.v && game.v.votes[player.id] ? game.v.votes[player.id] : null;
+    if (you.role === 'cheater' && cheaterList(game).length > 1) you.partners = cheaterList(game).filter((id) => id !== player.id).map((id) => (byId(game, id) || {}).name).filter(Boolean);
     // tylko klamczuch dostaje sciage z cala tablica biezacej rundy
     if (you.role === 'cheater' && r && player.active && game.status === 'running') {
       you.cheat = r.board.map((b) => ({ text: b.text, points: b.points, revealed: b.revealed }));
