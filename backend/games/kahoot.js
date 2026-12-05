@@ -17,6 +17,8 @@ const DEFAULT_CONFIG = {
   totalQuestions: 10, // ile pytan w grze
   botAccuracy: 0.65,
   botSpeed: 1,
+  auto: false, // tryb automatyczny: gra sama przechodzi do kolejnych pytań (bez prowadzącego)
+  resultsSeconds: 8, // jak długo pokazywać wyniki pytania w trybie automatycznym
 };
 
 const shuffle = (arr) => {
@@ -285,6 +287,10 @@ function resume(game, now) {
 function tick(game, now) {
   if (game.status !== 'running' || game.paused) return false;
   const c = game.current;
+  if (game.config.auto && c && c.status === 'results' && typeof c.finishedAt === 'number' && now >= c.finishedAt + game.config.resultsSeconds * 1000) {
+    advance(game, now);
+    return true;
+  }
   if (!c || c.status !== 'question') return false;
   let changed = false;
   for (const [pid, plan] of Object.entries(c.botPlan || {})) {
@@ -340,6 +346,7 @@ function viewFor(game, role, player, now) {
       answered: Object.keys(c.answers).length,
       players: game.players.length,
       results: showResults ? c.results : null,
+      nextAt: game.config.auto && showResults && typeof c.finishedAt === 'number' ? c.finishedAt + game.config.resultsSeconds * 1000 : null,
     };
     // prowadzacy widzi poprawna odpowiedz od razu; pozostali dopiero w wynikach rundy
     if (isHost) current.correct = c.q.poprawna_odpowiedz;
@@ -367,6 +374,9 @@ function viewFor(game, role, player, now) {
     if (showResults) {
       you.myResult = c.results.rows.find((r) => r.playerId === player.id) || null;
     }
+    // w trybie automatycznym start gry moze dac pierwszy dolaczony gracz (nie bot)
+    const firstHuman = game.players.filter((x) => !x.isBot).sort((a, b) => a.joinedAt - b.joinedAt)[0];
+    you.canStart = !!(game.config.auto && game.status === 'lobby' && firstHuman && firstHuman.id === player.id);
     view.you = you;
   }
   if (isHost) {

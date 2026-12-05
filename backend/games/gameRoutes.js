@@ -127,6 +127,8 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
     if (input.totalQuestions !== undefined) c.totalQuestions = Math.round(num(input.totalQuestions, 3, 50, c.totalQuestions));
     if (input.botAccuracy !== undefined) c.botAccuracy = num(input.botAccuracy, 0.05, 0.98, c.botAccuracy);
     if (input.botSpeed !== undefined) c.botSpeed = num(input.botSpeed, 0.05, 3, c.botSpeed || 1);
+    if (input.auto !== undefined) c.auto = !!input.auto;
+    if (input.resultsSeconds !== undefined) c.resultsSeconds = num(input.resultsSeconds, 3, 30, c.resultsSeconds || 8);
     return c;
   }
 
@@ -992,6 +994,13 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
       }
       if (g.format === kahoot.FORMAT_ID && body.action === 'answer') {
         kahoot.submitAnswer(g, player.id, body.value, now);
+        touch(g);
+        return res.json({ success: true, version: g.version });
+      }
+      if (g.format === kahoot.FORMAT_ID && body.action === 'start') {
+        const first = g.players.filter((x) => !x.isBot).sort((x, y) => x.joinedAt - y.joinedAt)[0];
+        if (!g.config.auto || !first || first.id !== player.id) return fail(res, 403, 'Start może dać tylko prowadzący (albo pierwszy gracz w trybie automatycznym)');
+        kahoot.start(g, now);
         touch(g);
         return res.json({ success: true, version: g.version });
       }

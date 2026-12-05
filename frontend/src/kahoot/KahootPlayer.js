@@ -1,10 +1,10 @@
 import React from 'react';
-import { Alert, Box, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import { Avatar, PhotoPicker } from '../quiz/Avatar';
 import { TimerBar } from '../quiz/QuizBits';
 import { useSecondsLeft } from '../quiz/quizApi';
 import StageBackdrop from '../quiz/StageBackdrop';
-import { K, LETTERS, Leaderboard, RankMove, fmtMs } from './KahootBits';
+import { K, LETTERS, Leaderboard, NextCountdown, RankMove, fmtMs } from './KahootBits';
 
 // Telefon uczestnika w trybie Kahoot
 const KahootPlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
@@ -55,7 +55,12 @@ const KahootPlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
             <Avatar code={state.code} player={you} size={110} badge={false} />
           </Box>
           <Typography variant="h5" sx={{ color: 'var(--gold)', mb: 1 }}>Jesteś w grze!</Typography>
-          <Typography sx={{ color: 'var(--ink-dim)' }}>Czekaj, aż prowadzący rozpocznie grę. Na każde pytanie odpowiadasz na telefonie – liczy się poprawność i szybkość.</Typography>
+          <Typography sx={{ color: 'var(--ink-dim)' }}>{state.config.auto ? 'Gra prowadzi się sama – pytania pojawiają się automatycznie.' : 'Czekaj, aż prowadzący rozpocznie grę.'} Na każde pytanie odpowiadasz na telefonie – liczy się poprawność i szybkość.</Typography>
+          {you.canStart && (
+            <Button variant="contained" size="large" onClick={() => act('start')} disabled={busy} sx={{ mt: 2, fontWeight: 800, color: '#1a1205', background: 'linear-gradient(120deg, var(--gold-light), var(--gold) 55%, var(--gold-deep))' }}>
+              ▶ Start gry ({state.players.length})
+            </Button>
+          )}
           <Box sx={{ mt: 2.5 }}>
             <Typography sx={{ color: 'var(--ink-dim)', fontSize: '0.85rem', mb: 1 }}>Dodaj swoje zdjęcie – zobaczą je wszyscy na ekranie TV:</Typography>
             <PhotoPicker hasPhoto={you.hasPhoto} onPick={savePhoto} onRemove={removePhoto} busy={busy} />
@@ -152,7 +157,7 @@ const KahootPlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
             <Typography sx={{ color: 'var(--gold)', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', fontSize: '0.8rem', mb: 1 }}>Ranking</Typography>
             <Leaderboard state={state} rows={results.rows.slice(0, 5)} compact />
           </Box>
-          <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)' }}>Czekaj na następne pytanie…</Typography>
+          {state.config.auto ? <NextCountdown nextAt={c.nextAt} offsetRef={offsetRef} pausedAt={state.pausedAt} last={results.last} sx={{ textAlign: 'center' }} /> : <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)' }}>Czekaj na następne pytanie…</Typography>}
         </Box>
       )}
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { Avatar } from '../quiz/Avatar';
+import { useSecondsLeft } from '../quiz/quizApi';
 
 // Kolory i znaki odpowiedzi jak w Kahoot: A czerwony trojkat, B niebieski romb, C zolty kolo, D zielony kwadrat
 export const K = {
@@ -11,6 +12,17 @@ export const K = {
   d: { bg: 'linear-gradient(180deg, #2d9a10, #1b6307)', solid: '#26890c', shape: '■', fg: '#ffffff' },
 };
 export const LETTERS = ['a', 'b', 'c', 'd'];
+
+// Odliczanie do kolejnego pytania w trybie automatycznym
+export const NextCountdown = ({ nextAt, offsetRef, pausedAt, last, sx }) => {
+  const left = useSecondsLeft(nextAt, offsetRef, pausedAt);
+  if (nextAt === null || nextAt === undefined || left === null || left === undefined) return null;
+  return (
+    <Typography sx={{ color: 'var(--ink-dim)', fontWeight: 700, ...sx }}>
+      {last ? '🏆 Wyniki końcowe za' : '⏭ Następne pytanie za'} <span style={{ color: 'var(--gold)', fontWeight: 800 }}>{Math.max(0, Math.ceil(left))} s</span>
+    </Typography>
+  );
+};
 
 export const fmtMs = (ms) => (ms === null || ms === undefined ? '–' : `${(ms / 1000).toFixed(1)} s`);
 

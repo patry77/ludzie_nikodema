@@ -76,13 +76,23 @@ const KahootHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
           <Panel title="Przed startem">
             <Typography sx={{ color: 'var(--ink-dim)', mb: 2, lineHeight: 1.6 }}>
               Wszyscy odpowiadają na każde pytanie jednocześnie z telefonów – im szybciej i poprawniej, tym więcej punktów (do 1000), a seria poprawnych odpowiedzi daje bonus.
-              Kahoot używa tylko pytań zamkniętych (ABCD). Prowadzący może tylko przechodzić do następnego pytania i wstrzymywać grę.
+              Kahoot używa tylko pytań zamkniętych (ABCD). W trybie z prowadzącym Ty przechodzisz do następnego pytania; w automatycznym gra robi to sama po pokazie wyników (możesz ją też wstrzymać).
             </Typography>
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
               <TextField size="small" type="number" label="Czas na odpowiedź (s)" value={state.config.questionSeconds} disabled={busy}
                 onChange={(e) => act('config', { config: { questionSeconds: Number(e.target.value) } })} sx={field} inputProps={{ min: 5, max: 120 }} />
               <TextField size="small" type="number" label="Liczba pytań" value={state.config.totalQuestions} disabled={busy}
                 onChange={(e) => act('config', { config: { totalQuestions: Number(e.target.value) } })} sx={field} inputProps={{ min: 3, max: 50 }} />
+              <TextField select size="small" label="Tryb gry" value={state.config.auto ? 'auto' : 'host'} disabled={busy}
+                onChange={(e) => act('config', { config: { auto: e.target.value === 'auto' } })} sx={field}
+                helperText={state.config.auto ? 'gra sama przechodzi dalej; start da pierwszy gracz lub Ty' : 'Ty klikasz „Następne pytanie”'}>
+                <MenuItem value="host">z prowadzącym</MenuItem>
+                <MenuItem value="auto">automatyczny</MenuItem>
+              </TextField>
+              {state.config.auto && (
+                <TextField size="small" type="number" label="Pokaz wyników (s)" value={state.config.resultsSeconds || 8} disabled={busy}
+                  onChange={(e) => act('config', { config: { resultsSeconds: Number(e.target.value) } })} sx={field} inputProps={{ min: 3, max: 30 }} />
+              )}
               {state.test && (
                 <TextField select size="small" label="Tempo botów" value={state.config.botSpeed || 1} disabled={busy} onChange={(e) => act('config', { config: { botSpeed: Number(e.target.value) } })} sx={field}>
                   <MenuItem value={0.15}>bardzo szybko</MenuItem>
@@ -145,7 +155,7 @@ const KahootHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
 
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 3, alignItems: 'center' }}>
               <Button variant="contained" size="large" onClick={() => act('next')} disabled={busy || paused} sx={goldBtn}>
-                {c.status === 'question' ? 'Zakończ pytanie (pokaż wyniki) ▶' : last ? 'Pokaż wyniki końcowe 🏆' : 'Następne pytanie ▶'}
+                {c.status === 'question' ? 'Zakończ pytanie (pokaż wyniki) ▶' : last ? 'Pokaż wyniki końcowe 🏆' : state.config.auto ? 'Pomiń odliczanie ▶' : 'Następne pytanie ▶'}
               </Button>
               {c.status === 'question' && <Typography sx={{ color: 'var(--ink-dim)', fontSize: '0.85rem' }}>Pytanie kończy się też samo, gdy wszyscy odpowiedzą lub minie czas.</Typography>}
             </Box>

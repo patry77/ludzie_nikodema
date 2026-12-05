@@ -9,7 +9,7 @@ import { Avatar } from '../quiz/Avatar';
 import { HexBar, TvMedia } from '../quiz/QuizBits';
 import { hasPlayableMedia, useSecondsLeft } from '../quiz/quizApi';
 import { IntroTv } from '../quiz/IntroCam';
-import { K, LETTERS, Leaderboard, RoundHighlights, fmtMs, nameOf } from './KahootBits';
+import { K, LETTERS, Leaderboard, NextCountdown, RoundHighlights, fmtMs, nameOf } from './KahootBits';
 
 const joinUrl = (code) => `${window.location.origin}/teleturniej/gra/${code}`;
 
@@ -119,7 +119,7 @@ const QuestionView = ({ state, offsetRef }) => {
   );
 };
 
-const ResultsView = ({ state }) => {
+const ResultsView = ({ state, offsetRef }) => {
   const c = state.current;
   const r = c.results;
   const many = r.rows.length > 10;
@@ -130,6 +130,7 @@ const ResultsView = ({ state }) => {
           <Typography sx={{ fontWeight: 600, fontSize: 'clamp(1rem, min(2vw, 3.6vh), 2.2rem)', lineHeight: 1.25, py: 0.5, width: '100%', textAlign: 'center' }}>{c.question.pytanie}</Typography>
         </HexBar>
         <RoundHighlights state={state} results={r} compact />
+        {state.config.auto && <NextCountdown nextAt={c.nextAt} offsetRef={offsetRef} pausedAt={state.pausedAt} last={r.last} sx={{ fontSize: 'clamp(1rem, 1.8vw, 2.2rem)', textAlign: 'center' }} />}
       </Box>
       <Box>
         <Typography sx={{ color: 'var(--gold)', fontWeight: 800, letterSpacing: 4, textTransform: 'uppercase', fontSize: 'clamp(0.8rem, 1.3vw, 1.5rem)', mb: 'clamp(4px, 1vh, 12px)' }}>
@@ -231,7 +232,7 @@ const KahootTv = ({ state, offsetRef }) => {
       {state.status === 'lobby' && <Lobby state={state} />}
       {state.status === 'lobby' && state.intro && <IntroTv code={state.code} intro={state.intro} />}
       {running && c && c.status === 'question' && <QuestionView key={c.question.id + c.n} state={state} offsetRef={offsetRef} />}
-      {running && c && c.status === 'results' && c.results && <ResultsView key={`r${c.n}`} state={state} />}
+      {running && c && c.status === 'results' && c.results && <ResultsView key={`r${c.n}`} state={state} offsetRef={offsetRef} />}
       {state.status === 'finished' && state.result && <FinalView state={state} colors={colors} />}
 
       {state.paused && running && (
