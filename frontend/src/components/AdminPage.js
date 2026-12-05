@@ -63,6 +63,15 @@ import {
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
 
+const ADMIN_TABS = [
+  { value: 'osoby', label: '🎁 Osoby i losowanie' },
+  { value: 'menu', label: '🍽️ Menu' },
+  { value: 'wakacje', label: '🏖️ Wakacje' },
+  { value: 'wyglad', label: '🎨 Wygląd' },
+  { value: 'teleturniej', label: '🎤 Teleturniej' },
+  { value: 'familiada', label: '🎯 Familiada / Kłamczuch' },
+];
+
 const AdminPage = () => {
   const navigate = useNavigate();
   const { preset } = useSiteTheme();
@@ -87,13 +96,13 @@ const AdminPage = () => {
   const [password, setPassword] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showPasswordDialog, setShowPasswordDialog] = useState(true);
-  // Zakladki panelu: 'ogolne' (osoby, menu, wakacje...) i 'teleturniej' (pytania)
+  // Zakladki panelu (ADMIN_TABS): osoby/losowanie, menu, wakacje, wyglad, teleturniej, familiada
   const [adminTab, setAdminTab] = useState(() => {
     try {
       const t = sessionStorage.getItem('adminTab');
-      return t === 'teleturniej' || t === 'familiada' ? t : 'ogolne';
+      return ADMIN_TABS.some((x) => x.value === t) ? t : 'osoby';
     } catch (e) {
-      return 'ogolne';
+      return 'osoby';
     }
   });
   const changeAdminTab = (value) => {
@@ -1047,22 +1056,25 @@ const AdminPage = () => {
         <Tabs
           value={adminTab}
           onChange={(e, value) => changeAdminTab(value)}
-          variant="fullWidth"
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
           aria-label="Zakładki panelu administracyjnego"
           TabIndicatorProps={{ style: { backgroundColor: 'var(--primary)', height: 3, borderRadius: 3 } }}
         >
-          <Tab value="ogolne" label="⚙️ Ogólne" sx={{ fontWeight: 700 }} />
-          <Tab value="teleturniej" label="🎤 Teleturniej" sx={{ fontWeight: 700 }} />
-          <Tab value="familiada" label="🎯 Familiada / Kłamczuch" sx={{ fontWeight: 700 }} />
+          {ADMIN_TABS.map((t) => (
+            <Tab key={t.value} value={t.value} label={t.label} sx={{ fontWeight: 700 }} />
+          ))}
         </Tabs>
       </Box>
 
       {adminTab === 'teleturniej' && <QuizAdminTab />}
       {adminTab === 'familiada' && <FamQuestionsTab />}
 
-      <Box sx={{ display: adminTab === 'ogolne' ? 'block' : 'none' }}>
+      <Box>
       <Paper
         elevation={10}
+        sx={{ display: adminTab === 'osoby' || adminTab === 'wyglad' ? 'block' : 'none' }}
         className="p-8 rounded-3xl admin-shell"
         style={{
           background: 'linear-gradient(160deg, #fff9ee 0%, #f3ead6 100%)',
@@ -1082,7 +1094,11 @@ const AdminPage = () => {
           <hr className="gold-rule" style={{ marginTop: 16 }} />
         </Box>
 
-        <ThemeSettingsCard />
+        <Box sx={{ display: adminTab === 'wyglad' ? 'block' : 'none' }}>
+          <ThemeSettingsCard />
+        </Box>
+
+        <Box sx={{ display: adminTab === 'osoby' ? 'block' : 'none' }}>
 
         {/* Add Person Section */}
         <Card className="mb-6 bg-white shadow-lg border-2 border-red-200">
@@ -1316,6 +1332,7 @@ const AdminPage = () => {
             </Typography>
           </Alert>
         )}
+        </Box>
       </Paper>
 
       {/* Edit Person / Gift Dialog */}
@@ -1562,7 +1579,7 @@ const AdminPage = () => {
       </Dialog>
 
       {/* Menu Management Section */}
-      <Paper className="p-6 mt-8 bg-white shadow-lg border-2 border-green-200">
+      <Paper className="p-6 bg-white shadow-lg border-2 border-green-200" sx={{ display: adminTab === 'menu' ? 'block' : 'none' }}>
         <Typography variant="h5" className="mb-4 font-bold text-yellow-400" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
           {preset.emoji} Zarządzanie: {preset.menuTitle} {preset.emoji}
         </Typography>
@@ -1742,7 +1759,7 @@ const AdminPage = () => {
       </Paper>
 
       {/* Airbnb Management Section */}
-      <Paper className="p-6 mt-8 bg-white shadow-lg border-2 border-blue-200">
+      <Paper className="p-6 bg-white shadow-lg border-2 border-blue-200" sx={{ display: adminTab === 'wakacje' ? 'block' : 'none' }}>
         <Typography variant="h5" className="mb-4 font-bold text-blue-600" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
           🏖️ Zarządzanie Wakacjami - Obiekty Airbnb 🏖️
         </Typography>
@@ -1814,7 +1831,7 @@ const AdminPage = () => {
       </Paper>
 
       {/* Voters (Names) Management Section */}
-      <Paper className="p-6 mt-8 bg-white shadow-lg border-2 border-purple-200">
+      <Paper className="p-6 mt-8 bg-white shadow-lg border-2 border-purple-200" sx={{ display: adminTab === 'wakacje' ? 'block' : 'none' }}>
         <Typography variant="h5" className="mb-4 font-bold text-purple-600" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
           👥 Zarządzanie Osobami (Imionami) 👥
         </Typography>
