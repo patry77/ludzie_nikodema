@@ -116,8 +116,10 @@ const GameHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
             </Box>
           </Box>
           {paused && state.status === 'running' && (
-            <Alert severity="warning" icon={false} sx={{ mt: 2, fontWeight: 700 }}>
-              ⏸ Gra jest wstrzymana – czasy stoją, uczestnicy nie mogą odpowiadać. Kliknij „Wznów grę”, gdy będziesz gotowy.
+            <Alert severity={state.hold ? 'info' : 'warning'} icon={false} sx={{ mt: 2, fontWeight: 700 }}>
+              {state.hold
+                ? '🎬 Trwa czołówka na TV – gra ruszy sama po jej zakończeniu. „Wznów grę” pomija czołówkę.'
+                : '⏸ Gra jest wstrzymana – czasy stoją, uczestnicy nie mogą odpowiadać. Kliknij „Wznów grę”, gdy będziesz gotowy.'}
             </Alert>
           )}
           {error && (
@@ -193,7 +195,7 @@ const GameHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
                   </Typography>
                 </>
               )}
-              {c && c.status === 'judging' && c.question.typ !== 'abcd' && (
+              {c && c.question.typ !== 'abcd' && (c.status === 'judging' || c.status === 'answering' || (c.status === 'asking' && c.kind === 'single')) && (
                 <>
                   <Button variant="contained" color="success" size="large" onClick={() => act('judge', { correct: true })} disabled={busy}
                     sx={{ outline: c.suggestion === 'correct' ? '3px solid #fff' : 'none' }}>
@@ -203,7 +205,7 @@ const GameHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
                     sx={{ outline: c.suggestion === 'wrong' ? '3px solid #fff' : 'none' }}>
                     ✖ Zła odpowiedź
                   </Button>
-                  <Typography sx={{ alignSelf: 'center', color: 'var(--ink-dim)', fontSize: '0.85rem' }}>Bez limitu czasu – oceń, kiedy będziesz gotowy</Typography>
+                  <Typography sx={{ alignSelf: 'center', color: 'var(--ink-dim)', fontSize: '0.85rem' }}>{c.status === 'judging' ? 'Bez limitu czasu – oceń, kiedy będziesz gotowy' : 'Odpowiedź może paść na żywo – nie trzeba czekać na wpisanie, oceń od razu'}</Typography>
                 </>
               )}
               {c && c.status === 'revealed' && (

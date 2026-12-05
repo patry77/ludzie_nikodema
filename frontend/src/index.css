@@ -540,3 +540,51 @@ body main:not(.legacy-surface) .MuiButton-textError {
 body main:not(.legacy-surface) .MuiButton-outlinedError {
   border-color: rgba(255, 155, 155, 0.6);
 }
+
+/* ---------- Plansza czolowki (StageIntro): czas animacji = dlugosc muzyki (--si-d) ---------- */
+.si-root {
+  background: radial-gradient(circle at 50% 45%, rgba(10, 14, 52, 0.94), rgba(3, 5, 22, 0.99));
+  animation: si-in 0.5s ease both, si-out 0.7s ease calc(var(--si-d) - 0.7s) forwards;
+}
+@keyframes si-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes si-out { to { opacity: 0; } }
+.si-rays {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 190vmax;
+  height: 190vmax;
+  margin: -95vmax 0 0 -95vmax;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--si-accent) 22%, transparent) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+  animation: si-spin calc(var(--si-d) * 0.9) linear both;
+}
+@keyframes si-spin { from { transform: rotate(0deg) scale(0.6); } to { transform: rotate(120deg) scale(1.1); } }
+.si-vignette { position: absolute; inset: 0; background: radial-gradient(circle, transparent 45%, rgba(0, 0, 0, 0.55) 100%); }
+.si-kicker { animation: si-drop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
+@keyframes si-drop { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+.si-letter {
+  display: inline-block;
+  animation: si-letter 0.7s cubic-bezier(0.2, 1.2, 0.3, 1) both, si-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes si-letter { 0% { opacity: 0; transform: translateY(-120px) scale(2.4) rotate(-12deg); } 60% { opacity: 1; transform: translateY(8px) scale(0.96); } 100% { opacity: 1; transform: none; } }
+@keyframes si-glow { from { filter: brightness(1); } to { filter: brightness(1.35) drop-shadow(0 0 22px var(--si-accent)); } }
+.si-sub { animation: si-rise 0.8s ease both; }
+.si-chip { animation: si-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes si-rise { from { opacity: 0; transform: translateY(26px) scale(0.92); } to { opacity: 1; transform: none; } }
+.si-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: clamp(5px, 0.9vh, 12px);
+  width: 100%;
+  background: linear-gradient(90deg, var(--si-accent), #fff);
+  box-shadow: 0 0 18px var(--si-accent);
+  transform-origin: left;
+  animation: si-bar var(--si-d) linear both;
+}
+@keyframes si-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .si-rays, .si-letter, .si-chip, .si-sub, .si-kicker { animation: none !important; }
+}

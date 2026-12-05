@@ -475,7 +475,9 @@ const FamHost = ({ state, offsetRef, act, busy, error, onResetError }) => {
       </Box>
 
       {error && <Alert severity="error" onClose={onResetError}>{error}</Alert>}
-      {state.paused && <Alert severity="warning">Gra jest wstrzymana – uczestnicy i TV widzą przerwę.</Alert>}
+      {state.paused && (state.hold
+        ? <Alert severity="info">🎬 Trwa czołówka na TV – gra ruszy sama po jej zakończeniu. „Wznów” pomija czołówkę.</Alert>
+        : <Alert severity="warning">Gra jest wstrzymana – uczestnicy i TV widzą przerwę.</Alert>)}
 
       {state.status === 'lobby' && <Lobby state={state} act={act} busy={busy} />}
 

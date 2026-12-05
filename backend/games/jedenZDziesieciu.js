@@ -414,9 +414,18 @@ function buzz(game, playerId, now) {
   }
 }
 
+// Pytania otwarte: prowadzacy moze ocenic w kazdej chwili (odpowiedz padla na zywo) - gracz nie musi nic wpisywac.
+// Wyjatek: pytanie z przyciskiem, na ktore jeszcze nikt sie nie zglosil (nie wiadomo, kogo oceniac).
 function judge(game, correct, now) {
   const c = game.current;
-  if (game.status !== 'running' || !c || c.status !== 'judging') throw new Error('Brak odpowiedzi do oceny');
+  if (game.status !== 'running' || !c) throw new Error('Brak odpowiedzi do oceny');
+  const live = c.q.typ !== 'abcd' && ((c.kind === 'single' && c.status === 'asking') || c.status === 'answering');
+  if (c.status !== 'judging' && !live) throw new Error('Brak odpowiedzi do oceny');
+  if (!c.answer) {
+    const who = c.kind === 'single' ? c.targetId : c.buzzer && c.buzzer.playerId;
+    c.answer = { playerId: who, value: null, voice: true, at: now };
+  }
+  c.deadline = null;
   reveal(game, !!correct, now);
 }
 
@@ -446,6 +455,8 @@ function designate(game, byPlayerId, targetId, now) {
 }
 
 // ---------- Etapy ----------
+const { beginHold, releaseDue, publicHold } = require('./introHold');
+
 function start(game, now) {
   if (game.status !== 'lobby') throw new Error('Gra już wystartowała');
   if (game.players.length < MIN_PLAYERS) throw new Error(`Do startu potrzeba co najmniej ${MIN_PLAYERS} graczy`);
@@ -457,6 +468,7 @@ function start(game, now) {
   for (let round = 1; round <= 2; round++) order.forEach((p) => game.s1.queue.push({ playerId: p.id, round }));
   addLog(game, 'Start gry! Etap I - dwie kolejki pytań, po jednym pytaniu dla każdego gracza', 'stage');
   advance(game, now);
+  beginHold(game, now, 'start');
 }
 
 function checkFinish(game, now) {
@@ -524,6 +536,7 @@ function startStage2(game, now) {
   game.s2 = { holderId: null, firstDone: false, seekFrom: 0 };
   addLog(game, 'Etap II - wyznaczanie. Gramy, aż zostanie trzech graczy', 'stage');
   advance(game, now);
+  beginHold(game, now, 'stage2');
 }
 
 function startStage3(game, now) {
@@ -536,6 +549,7 @@ function startStage3(game, now) {
   game.s3 = { mode: 'buzz', holderId: null, qCount: 0, rightEstablished: false, seekRight: false };
   addLog(game, `Etap III - FINAŁ (maks. ${FINAL_MAX_QUESTIONS} pytań). Finaliści dostają 3 nowe szanse; za szanse zachowane po etapie II mają punkty startowe`, 'stage');
   advance(game, now);
+  beginHold(game, now, 'final');
 }
 
 // Przejscie do nastepnego kroku (nastepne pytanie / wskazywanie / zmiana etapu)
@@ -622,6 +636,8 @@ function pause(game, now) {
 
 function resume(game, now) {
   if (!game.paused) return;
+  const wasHold = !!game.hold;
+  game.hold = null;
   const delta = Math.max(0, now - (game.pausedAt || now));
   const shift = (obj, key) => {
     if (obj && typeof obj[key] === 'number') obj[key] += delta;
@@ -642,11 +658,12 @@ function resume(game, now) {
   }
   game.paused = false;
   game.pausedAt = null;
-  addLog(game, '▶ Gra wznowiona', 'warn');
+  if (!wasHold) addLog(game, '▶ Gra wznowiona', 'warn');
 }
 
 // ---------- Zegar gry (timeouty i boty) ----------
 function tick(game, now) {
+  if (releaseDue(game, now, resume)) return true;
   if (game.status !== 'running' || game.paused) return false;
   const c = game.current;
   if (c) {
@@ -764,6 +781,7 @@ function viewFor(game, role, player, now) {
     status: game.status,
     paused: !!game.paused,
     pausedAt: game.paused ? game.pausedAt : null,
+    hold: publicHold(game),
     stage: game.stage,
     stageLabel: STAGE_LABELS[game.stage] || '',
     config: game.config,

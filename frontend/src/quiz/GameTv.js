@@ -11,6 +11,8 @@ import { HexBar, QuestionPanel, TimerBar, describeNow, playerName, stageHint } f
 import TvPodiums from './TvPodiums';
 import { useSecondsLeft } from './quizApi';
 import { IntroTv } from './IntroCam';
+import StageIntro from './StageIntro';
+import { INTRO_MS } from './introTimings';
 import { SoundControl, useQuizSounds, useSoundSettings } from './useQuizSounds';
 
 const joinUrl = (code) => `${window.location.origin}/teleturniej/gra/${code}`;
@@ -130,36 +132,6 @@ const Winner = ({ state, colors }) => {
   );
 };
 
-// Pelnoekranowa plansza przy starcie i zmianie etapu
-const StageBanner = ({ banner }) => {
-  if (!banner) return null;
-  return (
-    <Box
-      key={banner.key}
-      className="stage-banner"
-      sx={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 90,
-        pointerEvents: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'column',
-        background: 'radial-gradient(circle at 50% 50%, rgba(5,8,38,0.88), rgba(5,8,38,0.96))',
-      }}
-    >
-      <Typography
-        className="stage-banner-title gold-text neon-title"
-        sx={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(4rem, 15vw, 18rem)', letterSpacing: 'clamp(4px, 1vw, 20px)', lineHeight: 1 }}
-      >
-        {banner.title}
-      </Typography>
-      <Typography sx={{ color: 'var(--ink)', fontSize: 'clamp(1.2rem, 2.6vw, 3.2rem)', mt: 2, textAlign: 'center', px: 3 }}>{banner.sub}</Typography>
-    </Box>
-  );
-};
-
 // Widok na telewizor: pytanie, stan graczy, odliczanie. Nie zawiera zadnych sekretow (poprawna odpowiedz tylko po ujawnieniu).
 const GameTv = ({ state, offsetRef }) => {
   const { preset } = useSiteTheme();
@@ -179,13 +151,17 @@ const GameTv = ({ state, offsetRef }) => {
     prevRef.current = { status: state.status, stage: state.stage };
     if (!p) return undefined;
     let b = null;
-    if (p.status === 'lobby' && state.status === 'running') b = { title: 'START!', sub: 'Etap I – dwie kolejki pytań, po jednym dla każdego gracza' };
+    const names = state.players.filter((pl) => !pl.eliminated).map((pl) => pl.name);
+    if (p.status === 'lobby' && state.status === 'running') b = { kind: 'start', title: 'START!', kicker: '1 z 10', sub: 'Etap I – dwie kolejki pytań, po jednym dla każdego gracza', columns: [{ title: 'Gramy', items: state.players.map((pl) => pl.name) }], burst: true, accent: '#ffd23f' };
     else if (state.status === 'running' && p.status === 'running' && state.stage > p.stage && p.stage > 0) {
-      b = state.stage === 2 ? { title: 'ETAP II', sub: 'Wyznaczanie – gramy, aż zostanie trzech graczy' } : { title: 'FINAŁ', sub: 'Zgłaszanie przyciskiem – do 40 pytań' };
+      b = state.stage === 2
+        ? { kind: 'stage2', title: 'ETAP II', kicker: 'Koniec etapu I', sub: 'Wyznaczanie – gramy, aż zostanie trzech graczy', columns: [{ title: `Zostało ${names.length}`, items: names }], accent: '#4dd2ff' }
+        : { kind: 'final', title: 'FINAŁ', kicker: 'Etap III', sub: 'Zgłaszanie przyciskiem – do 40 pytań', columns: [{ title: 'Finaliści', items: names }], burst: true, accent: '#ff4d6d' };
     }
     if (!b) return undefined;
-    setBanner({ ...b, key: Date.now() });
-    const t = setTimeout(() => setBanner(null), 2600);
+    const duration = INTRO_MS[b.kind];
+    setBanner({ ...b, duration, key: Date.now() });
+    const t = setTimeout(() => setBanner(null), duration);
     return () => clearTimeout(t);
   }, [state.status, state.stage]);
 
@@ -223,7 +199,7 @@ const GameTv = ({ state, offsetRef }) => {
         gap: 'clamp(10px, 1.6vh, 24px)',
       }}
     >
-      <StageBackdrop variant="full" />
+      <StageBackdrop variant="full" sparklesMoving={!!c && c.status !== 'revealed' && (c.question.media === 'wideo' || c.question.media === 'muzyka')} />
 
       {/* Swiatelka na krawedziach ekranu */}
       <Box aria-hidden="true" sx={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 30, pointerEvents: 'none' }}>
@@ -238,7 +214,7 @@ const GameTv = ({ state, offsetRef }) => {
         <Box key={`flash-${qKey}`} aria-hidden="true" className={revealedGood ? 'flash-good' : 'flash-bad'} sx={{ position: 'fixed', inset: 0, zIndex: 75, pointerEvents: 'none' }} />
       )}
 
-      <StageBanner banner={banner} />
+      <StageIntro intro={banner} />
 
       {/* Pasek gorny */}
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mt: 1.5, position: 'relative' }}>
@@ -307,7 +283,7 @@ const GameTv = ({ state, offsetRef }) => {
       {state.status !== 'lobby' && <TvPodiums state={state} />}
 
       {/* Pauza */}
-      {state.paused && state.status === 'running' && (
+      {state.paused && !state.hold && state.status === 'running' && (
         <Box
           role="status"
           sx={{

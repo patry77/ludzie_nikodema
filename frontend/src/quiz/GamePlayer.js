@@ -92,8 +92,8 @@ const GamePlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
 
       {error && <Alert severity="error" onClose={onResetError}>{error}</Alert>}
       {state.paused && state.status === 'running' && (
-        <Alert severity="warning" icon={false} className="pop-in" sx={{ textAlign: 'center', fontWeight: 800 }}>
-          ⏸ Gra wstrzymana przez prowadzącego – czekaj na wznowienie
+        <Alert severity={state.hold ? 'info' : 'warning'} icon={false} className="pop-in" sx={{ textAlign: 'center', fontWeight: 800 }}>
+          {state.hold ? '🎬 Zaraz zaczynamy – patrz na telewizor!' : '⏸ Gra wstrzymana przez prowadzącego – czekaj na wznowienie'}
         </Alert>
       )}
 
@@ -210,6 +210,7 @@ const GamePlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
               />
               <BigButton onClick={() => send(text)} disabled={!text.trim() || busy || state.paused}>Wyślij odpowiedź</BigButton>
               <Button onClick={() => send('__voice__')} disabled={busy || state.paused} sx={{ color: 'var(--ink)' }}>🎤 Odpowiadam głosem (oceni prowadzący)</Button>
+              <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)', fontSize: '0.85rem' }}>Wpisywanie nie jest obowiązkowe – możesz po prostu odpowiedzieć na głos, prowadzący oceni.</Typography>
             </Box>
           )}
 

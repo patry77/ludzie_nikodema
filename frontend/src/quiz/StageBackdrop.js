@@ -5,7 +5,8 @@ const rand = (min, max) => min + Math.random() * (max - min);
 
 // Wspolna scena teleturnieju: obracajace sie promienie, kolysace sie reflektory, blask podlogi i migoczace iskry.
 // variant "full" (widok TV) ma wiecej reflektorow i iskier, "soft" (telefon, panele) jest spokojniejszy.
-const StageBackdrop = ({ variant = 'soft' }) => {
+// sparklesMoving=false zatrzymuje migotanie iskier (np. na TV poza pytaniami wideo/muzycznymi).
+const StageBackdrop = ({ variant = 'soft', sparklesMoving = true }) => {
   const full = variant === 'full';
 
   const sparkles = useMemo(
@@ -38,7 +39,7 @@ const StageBackdrop = ({ variant = 'soft' }) => {
         <span
           key={s.id}
           className="sparkle-dot"
-          style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.duration}s` }}
+          style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.duration}s`, animationPlayState: sparklesMoving ? 'running' : 'paused' }}
         />
       ))}
     </Box>

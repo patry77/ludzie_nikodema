@@ -188,6 +188,8 @@ function speakerOf(game, t) {
   return members[game.round.turn[t] % members.length];
 }
 
+const { beginHold, releaseDue, publicHold } = require('./introHold');
+
 function beginRound(game, now) {
   const q = drawQuestion(game);
   game.roundNo += 1;
@@ -212,6 +214,7 @@ function beginRound(game, now) {
   game.botPlan = [];
   planBotSuggestions(game, now);
   addLog(game, `Runda ${game.roundNo}${game.round.multiplier > 1 ? ` (punkty ×${game.round.multiplier})` : ''}: ${q.pytanie}`, 'stage');
+  beginHold(game, now, game.roundNo === 1 ? 'famStart' : 'famRound');
 }
 
 function swapQuestion(game, now) {
@@ -430,6 +433,7 @@ function startFinal(game, repIds, now) {
   game.choice = [null, null];
   game.botPlan = [];
   addLog(game, `FINAŁ: ${reps.map((m) => m.name).join(' i ')} (drużyna „${game.teams[t].name}”). Potrzeba ${game.config.finalTarget} pkt`, 'stage');
+  beginHold(game, now, 'famFinal');
 }
 
 const finalPoints = (fq, slot) => (slot && slot.idx !== null && fq.q.answers[slot.idx] ? fq.q.answers[slot.idx].points : 0);
@@ -592,6 +596,8 @@ function pause(game, now) {
 
 function resume(game, now) {
   if (!game.paused) return;
+  const wasHold = !!game.hold;
+  game.hold = null;
   const delta = Math.max(0, now - (game.pausedAt || now));
   if (game.final && typeof game.final.deadline === 'number') game.final.deadline += delta;
   game.botPlan.forEach((b) => {
@@ -599,7 +605,7 @@ function resume(game, now) {
   });
   game.paused = false;
   game.pausedAt = null;
-  addLog(game, '▶ Gra wznowiona', 'warn');
+  if (!wasHold) addLog(game, '▶ Gra wznowiona', 'warn');
 }
 
 // ---------- Start gry ----------
@@ -702,6 +708,7 @@ function memberAction(game, member, body, now) {
 
 // ---------- Zegar ----------
 function tick(game, now) {
+  if (releaseDue(game, now, resume)) return true;
   if (game.status !== 'running' || game.paused) return false;
   let changed = false;
   const f = game.final;
@@ -818,6 +825,7 @@ function viewFor(game, role, member, now) {
     status: game.status,
     paused: !!game.paused,
     pausedAt: game.paused ? game.pausedAt : null,
+    hold: publicHold(game),
     phase: game.phase,
     now,
     config: game.config,

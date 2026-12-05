@@ -141,7 +141,7 @@ const FamPlayer = ({ state, offsetRef, act, busy, error, onResetError }) => {
       </Box>
 
       {error && <Alert severity="error" onClose={onResetError}>{error}</Alert>}
-      {state.paused && <Alert severity="warning">⏸ Przerwa w grze</Alert>}
+      {state.paused && (state.hold ? <Alert severity="info">🎬 Zaraz zaczynamy – patrz na telewizor!</Alert> : <Alert severity="warning">⏸ Przerwa w grze</Alert>)}
 
       <Box className="glass" sx={{ p: 2, textAlign: 'center' }}>
         <Box sx={{ display: 'flex', justifyContent: 'center', gap: 3, mb: 1 }}>

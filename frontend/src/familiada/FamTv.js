@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { QRCodeSVG } from 'qrcode.react';
 import confetti from 'canvas-confetti';
@@ -6,6 +6,8 @@ import StageBackdrop from '../quiz/StageBackdrop';
 import { Avatar } from '../quiz/Avatar';
 import { useSecondsLeft } from '../quiz/quizApi';
 import { IntroTv } from '../quiz/IntroCam';
+import StageIntro from '../quiz/StageIntro';
+import { INTRO_MS } from '../quiz/introTimings';
 import { FamBoard, FinalBoard, BoardFrame, ScoreDisplay } from './FamBoard';
 import DotDisplay from './DotMatrix';
 import { SeatedMember, teamColor, useFlash } from './FamBits';
@@ -317,6 +319,31 @@ const FamTv = ({ state, offsetRef }) => {
   const left = useSecondsLeft(state.final ? state.final.deadline : null, offsetRef, state.paused ? state.pausedAt : null);
   useFamSounds(state, { role: 'tv', enabled: sound.active, secondsLeft: left });
 
+  // Plansze czolowki: start gry, kolejne rundy, final (czas = dlugosc muzyki)
+  const [intro, setIntro] = useState(null);
+  const prevRef = useRef(null);
+  useEffect(() => {
+    const p = prevRef.current;
+    prevRef.current = { status: state.status, roundN: state.round ? state.round.n : null, phase: state.phase };
+    if (!p) return undefined;
+    const [t0, t1] = state.teams;
+    const members = (t) => t.members.map((m) => m.name);
+    let b = null;
+    if (p.status === 'lobby' && state.status === 'running') {
+      b = { kind: 'famStart', title: 'FAMILIADA', kicker: 'Zaczynamy!', sub: state.config && state.config.targetScore ? `Gramy do ${state.config.targetScore} punktów` : 'Kto pierwszy dojdzie do finału?', columns: [{ title: t0.name, items: members(t0) }, { title: t1.name, items: members(t1) }], burst: true, accent: '#39ff6a' };
+    } else if (state.status === 'running' && p.status === 'running' && state.round && p.roundN !== null && state.round.n !== p.roundN) {
+      const m = state.round.multiplier;
+      b = { kind: 'famRound', title: `RUNDA ${state.round.n}`, kicker: m > 1 ? `Punkty ×${m}` : 'Nowa runda', sub: 'Pojedynek na przycisk – kto pierwszy?', columns: [{ title: t0.name, items: [`${t0.score} pkt`] }, { title: t1.name, items: [`${t1.score} pkt`] }], accent: '#ffd23f' };
+    } else if (state.status === 'running' && state.phase === 'final' && p.phase !== 'final' && state.final) {
+      b = { kind: 'famFinal', title: 'FINAŁ', kicker: `Drużyna „${state.teams[state.final.team].name}”`, sub: `Potrzeba ${state.final.target} punktów`, columns: [{ title: 'Finaliści', items: state.final.reps.map((r) => r.name) }], burst: true, accent: '#ff4d6d' };
+    }
+    if (!b) return undefined;
+    const duration = INTRO_MS[b.kind];
+    setIntro({ ...b, duration, key: Date.now() });
+    const t = setTimeout(() => setIntro(null), duration);
+    return () => clearTimeout(t);
+  }, [state.status, state.phase, state.round && state.round.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const r = state.round;
   const inRound = state.status === 'running' && ['faceoff', 'decision', 'play', 'steal', 'roundEnd', 'stageEnd'].includes(state.phase);
   const showStrikes = r && ['play', 'steal'].includes(state.phase);
@@ -357,11 +384,13 @@ const FamTv = ({ state, offsetRef }) => {
 
       {r && <StrikeOverlay seq={state.seq.strike} n={state.phase === 'steal' || (r && r.stealHit === false) ? 3 : r.strikes} />}
 
-      {state.paused && (
+      {state.paused && !state.hold && (
         <Box sx={{ position: 'fixed', inset: 0, zIndex: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(3,8,5,0.82)', backdropFilter: 'blur(4px)' }}>
           <Typography className="pop-in" sx={{ color: '#39ff6a', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(3rem, 9vw, 10rem)', textShadow: '0 0 30px rgba(57,255,106,0.7)' }}>⏸ PRZERWA</Typography>
         </Box>
       )}
+
+      <StageIntro intro={intro} />
 
       <FamSoundControl sound={sound} />
     </Box>
