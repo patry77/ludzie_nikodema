@@ -374,8 +374,9 @@ app.post('/api/admin/disable-password', async (req, res) => {
     res.status(500).json({ error: 'Nie udało się zapisać ustawienia' });
   }
 });
+let wikiRoutesApi = null;
 if (require('fs').existsSync(path.join(__dirname, 'wiki', 'wikiRoutes.js'))) {
-  require('./wiki/wikiRoutes')({ app, requireUser: wikiAuth.requireUser, dataDir: path.join(__dirname, 'data') });
+  wikiRoutesApi = require('./wiki/wikiRoutes')({ app, requireUser: wikiAuth.requireUser, dataDir: path.join(__dirname, 'data') });
 }
 
 // ---------- Quiz games (teleturniej formats) ----------
@@ -1637,9 +1638,37 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/build/index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const httpServer = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`SMTP configured: ${process.env.SMTP_HOST ? 'Yes' : 'No'}`);
 });
+
+// Zamykanie procesu (pm2 stop/restart, Ctrl+C): najpierw modul stron wiki (jesli ma close), potem jeden raz
+// wspolna zaszyfrowana baza wiki (wikiAuth.shutdown). better-sqlite3 jest synchroniczne - gdy obsluga sygnalu
+// dziala, zadna transakcja nie jest w toku.
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal}: zamykanie serwera`);
+  try {
+    httpServer.close();
+  } catch (e) {
+    /* ignorujemy */
+  }
+  try {
+    if (wikiRoutesApi && typeof wikiRoutesApi.close === 'function') wikiRoutesApi.close();
+  } catch (e) {
+    console.error('Wiki: błąd zamykania modułu stron:', e.message);
+  }
+  try {
+    wikiAuth.shutdown();
+  } catch (e) {
+    console.error('Wiki: błąd zamykania bazy:', e.message);
+  }
+  process.exit(0);
+}
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 

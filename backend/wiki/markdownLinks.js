@@ -104,4 +104,21 @@ function plainText(md) {
     .trim();
 }
 
-module.exports = { slugify, isValidSlug, extractLinks, foldText, tokenize, plainText, SLUG_MAX };
+// Karta wiki (infobox): tekst do wyszukiwania (tytul, podpis, etykiety i wartosci pol) - jedna linia
+function infoboxText(ib) {
+  if (!ib || typeof ib !== 'object') return '';
+  const parts = [ib.title, ib.imageCaption];
+  for (const f of Array.isArray(ib.fields) ? ib.fields : []) if (f) parts.push(f.label, f.value);
+  return parts.filter((x) => typeof x === 'string' && x).map(plainText).filter(Boolean).join(' ');
+}
+
+// Linki wewnetrzne z wartosci pol karty wiki (te same reguly co w tresci, z pominieciem kodu)
+function infoboxLinks(ib) {
+  const out = new Set();
+  for (const f of ib && Array.isArray(ib.fields) ? ib.fields : []) {
+    if (f && typeof f.value === 'string') for (const l of extractLinks(f.value)) out.add(l);
+  }
+  return [...out];
+}
+
+module.exports = { slugify, isValidSlug, extractLinks, foldText, tokenize, plainText, infoboxText, infoboxLinks, SLUG_MAX };

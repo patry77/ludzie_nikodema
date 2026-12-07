@@ -12,4 +12,9 @@ backend/data/
 # wiki: klucz szyfrujacy i konta/sesje (juz objete backend/data/, zostawione jawnie)
 backend/data/.wiki-key
 backend/data/wiki-*.json
+backend/data/wiki-*.json.migrated-*
+# zaszyfrowana baza wiki (SQLCipher) + pliki WAL
+backend/data/wiki.db
+backend/data/wiki.db-wal
+backend/data/wiki.db-shm
 *.bak

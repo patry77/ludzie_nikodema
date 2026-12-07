@@ -32,11 +32,14 @@ import {
   StrikethroughS as StrikeIcon,
   TableChart as TableIcon,
 } from '@mui/icons-material';
-import { api, fmtDate, fold, pagePath, slugify, uploadImage, userName } from './wikiApi';
+import { api, fmtDate, pagePath, slugify, uploadImage, userName } from './wikiApi';
 import { useWikiAuth } from './WikiAuth';
 import { useWikiData } from './wikiData';
 import WikiMarkdown from './WikiMarkdown';
 import DiffView from './DiffView';
+import Infobox, { InfoboxDiff } from './Infobox';
+import InfoboxEditor from './InfoboxEditor';
+import { fromPreset, IB_DEFAULT_PRESET, LINK_QUERY_RE, linkTargetText, normalizeInfobox, rankTitles, sameInfobox, toEditorForm } from './infoboxModel';
 import { setWikiTitle } from './PageView';
 import { alertSx, Card, dialogProps, fieldSx, GhostButton, GoldButton, linkSx, listPaperSx, Loading } from './wikiUi';
 
@@ -92,8 +95,6 @@ const caretCoords = (ta, pos) => {
   return { top, left: Math.max(0, left) };
 };
 
-const LINK_QUERY_RE = /\[\[([^[\]|#\n]{0,60})$/;
-
 // ---------- Okno konfliktu edycji ----------
 const ConflictDialog = ({ conflict, mine, onOverwrite, onTakeTheirs, onClose, busy }) => {
   const cur = conflict.current || {};
@@ -111,6 +112,7 @@ const ConflictDialog = ({ conflict, mine, onOverwrite, onTakeTheirs, onClose, bu
           )}
           Poniżej różnice między tamtą wersją (−) a Twoją (+). Twoje zmiany są bezpieczne w szkicu.
         </Typography>
+        {'infobox' in cur && <InfoboxDiff oldInfobox={cur.infobox} newInfobox={mine.infobox} title="Karta (zapisana → Twoja)" />}
         <DiffView oldText={cur.content || ''} newText={mine.content} oldLabel="Zapisana wersja" newLabel="Twoja wersja" />
         {cur.title && cur.title !== mine.title && (
           <Typography sx={{ mt: 1.5, color: 'var(--ink-dim)' }}>
@@ -152,10 +154,12 @@ const Editor = ({ isNew: isNewRoute }) => {
 
   const [loadState, setLoadState] = useState({ status: 'loading' });
   const [isNew, setIsNew] = useState(!!isNewRoute);
-  const [baseline, setBaseline] = useState({ title: '', content: '', categories: [] });
+  const [baseline, setBaseline] = useState({ title: '', content: '', categories: [], infobox: null });
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [categories, setCategories] = useState([]);
+  const [infobox, setInfobox] = useState(null); // stan edytora karty (null = bez karty)
+  const [cardOpen, setCardOpen] = useState(false);
   const [summary, setSummary] = useState('');
   const [baseRev, setBaseRev] = useState(0);
   const [draftInfo, setDraftInfo] = useState(null);
@@ -172,20 +176,25 @@ const Editor = ({ isNew: isNewRoute }) => {
   const taRef = useRef(null);
   const fileRef = useRef(null);
   const deferredContent = useDeferredValue(content);
+  const deferredInfobox = useDeferredValue(infobox);
 
   // Wczytanie strony + ewentualnego szkicu
   useEffect(() => {
     let alive = true;
     setLoadState({ status: 'loading' });
     setError('');
-    const apply = (base, rev, newPage) => {
+    const apply = (rawBase, rev, newPage) => {
       const draft = readDraft(dKey);
+      const base = { ...rawBase, infobox: normalizeInfobox(rawBase.infobox) };
+      // nowa strona zaczyna od gotowej do wypelnienia karty (pusta nie jest zapisywana)
+      const baseForm = newPage && !base.infobox ? fromPreset(IB_DEFAULT_PRESET) : toEditorForm(base.infobox);
       setIsNew(newPage);
       setBaseline(base);
-      let cur = base;
+      let cur = { ...base, infoboxForm: baseForm };
       let curRev = rev;
-      if (draft && (draft.content !== base.content || draft.title !== base.title || !sameCats(draft.categories || [], base.categories))) {
-        cur = { title: draft.title, content: draft.content, categories: draft.categories || [] };
+      const draftHasIb = draft && Object.prototype.hasOwnProperty.call(draft, 'infobox');
+      if (draft && (draft.content !== base.content || draft.title !== base.title || !sameCats(draft.categories || [], base.categories) || (draftHasIb && !sameInfobox(draft.infobox, base.infobox)))) {
+        cur = { title: draft.title, content: draft.content, categories: draft.categories || [], infoboxForm: draftHasIb ? toEditorForm(draft.infobox) : baseForm };
         if (!newPage && draft.baseRev) curRev = draft.baseRev;
         setSummary(draft.summary || '');
         setDraftInfo({ savedAt: draft.savedAt, stale: !newPage && draft.baseRev && draft.baseRev !== rev });
@@ -197,6 +206,8 @@ const Editor = ({ isNew: isNewRoute }) => {
       setTitle(cur.title);
       setContent(cur.content);
       setCategories(cur.categories);
+      setInfobox(cur.infoboxForm);
+      setCardOpen(newPage || !!cur.infoboxForm || search.get('karta') === '1');
       setBaseRev(curRev);
       setLoadState({ status: 'ok' });
     };
@@ -213,7 +224,7 @@ const Editor = ({ isNew: isNewRoute }) => {
           navigate(`/wiki/edytuj/${encodeURIComponent(p.slug)}`, { replace: true });
           return;
         }
-        apply({ title: p.title, content: p.content || '', categories: p.categories || [] }, p.rev, false);
+        apply({ title: p.title, content: p.content || '', categories: p.categories || [], infobox: p.infobox || null }, p.rev, false);
         setWikiTitle(`Edycja: ${p.title}`);
       })
       .catch((e) => {
@@ -235,7 +246,9 @@ const Editor = ({ isNew: isNewRoute }) => {
       .catch(() => {});
   }, []);
 
-  const dirty = loadState.status === 'ok' && (title !== baseline.title || content !== baseline.content || !sameCats(categories, baseline.categories));
+  const dirty =
+    loadState.status === 'ok' &&
+    (title !== baseline.title || content !== baseline.content || !sameCats(categories, baseline.categories) || !sameInfobox(infobox, baseline.infobox));
 
   useEffect(() => {
     setDirty(dirty);
@@ -247,10 +260,12 @@ const Editor = ({ isNew: isNewRoute }) => {
     if (!dirty) return undefined;
     const t = setTimeout(() => {
       const savedAt = new Date().toISOString();
-      if (writeDraft(dKey, { title, content, categories, summary, baseRev: isNew ? 0 : baseRev, savedAt })) setDraftSavedAt(savedAt);
+      // karta w szkicu w postaci edytora (z pustymi polami szablonu), bez wewnetrznych id
+      const ib = infobox && { title: infobox.title, image: infobox.image, imageCaption: infobox.imageCaption, fields: infobox.fields.map((f) => ({ label: f.label, value: f.value })) };
+      if (writeDraft(dKey, { title, content, categories, infobox: ib, summary, baseRev: isNew ? 0 : baseRev, savedAt })) setDraftSavedAt(savedAt);
     }, 700);
     return () => clearTimeout(t);
-  }, [dirty, dKey, title, content, categories, summary, baseRev, isNew]);
+  }, [dirty, dKey, title, content, categories, infobox, summary, baseRev, isNew]);
 
   const slug = isNew ? routeSlug || slugify(title) : routeSlug;
   const slugTaken = isNew && !routeSlug && slug && existing && existing.has(slug);
@@ -262,11 +277,22 @@ const Editor = ({ isNew: isNewRoute }) => {
       if (!title.trim()) return setError('Podaj tytuł strony.');
       if (!slug) return setError('Tytuł musi zawierać choć jedną literę lub cyfrę.');
       if (content.length > MAX_CONTENT) return setError(`Treść jest za długa (${content.length} / ${MAX_CONTENT} znaków).`);
+      if (infobox && infobox.fields.some((f) => f.value.trim() && !f.label.trim())) {
+        setCardOpen(true);
+        return setError('Każde wypełnione pole karty musi mieć nazwę.');
+      }
       setSaving(true);
       try {
         const d = await api(`/pages/${encodeURIComponent(slug)}`, {
           method: 'PUT',
-          body: { title: title.trim(), content, categories, summary: summary.trim(), baseRev: overrideRev !== undefined ? overrideRev : isNew ? 0 : baseRev },
+          body: {
+            title: title.trim(),
+            content,
+            categories,
+            infobox: normalizeInfobox(infobox),
+            summary: summary.trim(),
+            baseRev: overrideRev !== undefined ? overrideRev : isNew ? 0 : baseRev,
+          },
         });
         removeDraft(dKey);
         setDirty(false);
@@ -282,7 +308,7 @@ const Editor = ({ isNew: isNewRoute }) => {
         setSaving(false);
       }
     },
-    [saving, title, slug, content, categories, summary, isNew, baseRev, dKey, setDirty, refreshTitles, navigate]
+    [saving, title, slug, content, categories, infobox, summary, isNew, baseRev, dKey, setDirty, refreshTitles, navigate]
   );
 
   // Ctrl+S / Cmd+S
@@ -417,27 +443,14 @@ const Editor = ({ isNew: isNewRoute }) => {
     return undefined;
   };
 
-  const suggestions = useMemo(() => {
-    if (!ac || !titles) return [];
-    const q = fold(ac.query);
-    const scored = [];
-    titles.forEach((t) => {
-      const ft = fold(t.title);
-      if (!q) scored.push([2, t]);
-      else if (ft.startsWith(q)) scored.push([0, t]);
-      else if (ft.includes(q) || t.slug.includes(slugify(ac.query))) scored.push([1, t]);
-    });
-    scored.sort((a, b) => a[0] - b[0] || a[1].title.localeCompare(b[1].title, 'pl'));
-    return scored.slice(0, 8).map((x) => x[1]);
-  }, [ac, titles]);
+  const suggestions = useMemo(() => (ac ? rankTitles(titles, ac.query) : []), [ac, titles]);
 
   const pickSuggestion = (t) => {
     const ta = taRef.current;
     const pos = ta.selectionStart;
     const closing = ta.value.slice(pos, pos + 2) === ']]' ? '' : ']]';
     // gdy adres strony nie wynika z tytulu (np. start), wstawiamy [[slug|Tytuł]] - wtedy dzialaja tez backlinki
-    const target = slugify(t.title) === t.slug ? t.title : `${t.slug}|${t.title}`;
-    const text = target + closing;
+    const text = linkTargetText(t) + closing;
     replaceRange(ac.start, pos, text, ac.start + text.length + (closing ? 0 : 2), ac.start + text.length + (closing ? 0 : 2));
     setAc(null);
   };
@@ -481,6 +494,7 @@ const Editor = ({ isNew: isNewRoute }) => {
     setTitle(baseline.title);
     setContent(baseline.content);
     setCategories(baseline.categories);
+    setInfobox(isNew && !baseline.infobox ? fromPreset(IB_DEFAULT_PRESET) : toEditorForm(baseline.infobox));
     setSummary('');
     if (!isNew) {
       // wracamy do aktualnej wersji z serwera
@@ -593,7 +607,9 @@ const Editor = ({ isNew: isNewRoute }) => {
 
   const preview = (
     <Box sx={{ border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: '12px', p: 2, minHeight: '55vh', maxHeight: { md: '75vh' }, overflowY: 'auto', background: 'rgba(0,0,0,0.12)' }} aria-label="Podgląd">
-      {deferredContent.trim() ? <WikiMarkdown content={deferredContent} /> : <Typography sx={{ color: 'var(--ink-dim)', fontStyle: 'italic' }}>Podgląd pojawi się tutaj.</Typography>}
+      <Infobox infobox={deferredInfobox} pageTitle={title.trim()} variant="preview" />
+      {deferredContent.trim() ? <WikiMarkdown content={deferredContent} /> : !normalizeInfobox(deferredInfobox) && <Typography sx={{ color: 'var(--ink-dim)', fontStyle: 'italic' }}>Podgląd pojawi się tutaj.</Typography>}
+      <div style={{ clear: 'both' }} />
     </Box>
   );
 
@@ -638,6 +654,16 @@ const Editor = ({ isNew: isNewRoute }) => {
             'Zmiana tytułu nie zmienia adresu strony (do tego służy „Zmień nazwę”).'
           )
         }
+      />
+
+      <InfoboxEditor
+        value={infobox}
+        onChange={setInfobox}
+        pageTitle={title.trim()}
+        open={cardOpen}
+        onToggle={setCardOpen}
+        onUploading={(d) => setUploading((n) => n + d)}
+        onError={setError}
       />
 
       {toolbar}
@@ -696,20 +722,21 @@ const Editor = ({ isNew: isNewRoute }) => {
       {conflict && (
         <ConflictDialog
           conflict={conflict}
-          mine={{ title, content }}
+          mine={{ title, content, infobox }}
           busy={saving}
           onClose={() => setConflict(null)}
           onOverwrite={() => save(conflict.current.rev || 0)}
           onTakeTheirs={() => {
             if (!window.confirm('Na pewno porzucić Twoje zmiany? Tej operacji nie można cofnąć.')) return;
             const c = conflict.current;
-            const base = { title: c.title || title, content: c.content || '', categories: c.categories || [] };
+            const base = { title: c.title || title, content: c.content || '', categories: c.categories || [], infobox: normalizeInfobox(c.infobox) };
             removeDraft(dKey);
             setDraftInfo(null);
             setBaseline(base);
             setTitle(base.title);
             setContent(base.content);
             setCategories(base.categories);
+            setInfobox(toEditorForm(base.infobox));
             setBaseRev(c.rev || 0);
             if (isNew && c.rev) setIsNew(false);
             setConflict(null);

@@ -1,13 +1,17 @@
 'use strict';
-// Magazyn wiki.
-// data/wiki-pages.json            { version: 1, pages: { [slug]: Page }, recent: RecentEntry[] }
-// data/wiki-revisions/<pageId>.json  { pageId, revisions: Revision[] }   (rewizje po id strony - przezywaja zmiane nazwy)
-// Zapisy: mutex procesu (na katalog danych) + zapis atomowy (plik tymczasowy, fsync, rename).
+// Magazyn wiki na zaszyfrowanej bazie SQLite (data/wiki.db, wspolna z kontami - zob. db.js).
+// Tabele: pages (strony i przekierowania), revisions (historia po id strony - przezywa zmiane nazwy, limit na strone),
+// recent (ostatnie zmiany), links (linki wewnetrzne zywych stron -> backlinki), media (obrazy jako BLOB),
+// pages_fts (FTS5 na tekscie zlozonym foldText: bez wielkosci liter i polskich znakow).
+// Zapisy: synchroniczne transakcje (BEGIN IMMEDIATE) - w obrebie procesu nic sie nie przeplata, miedzy procesami blokuje SQLite.
+// Przy pierwszym otwarciu: jednorazowy import starych plikow JSON (wiki-pages.json, wiki-revisions/, wiki-media/),
+// po udanym imporcie pliki dostaja nazwe *.migrated-<czas> (nic nie jest kasowane).
 
-const fs = require('fs/promises');
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { slugify, isValidSlug, extractLinks, foldText, tokenize, plainText } = require('./markdownLinks');
+const { slugify, isValidSlug, extractLinks, foldText, tokenize, plainText, infoboxText, infoboxLinks } = require('./markdownLinks');
+const { openWikiDb, ensureSchema } = require('./db');
 
 const LIMITS = {
   title: 120,
@@ -15,53 +19,24 @@ const LIMITS = {
   categories: 12,
   category: 40,
   summary: 200,
+  infoboxTitle: 120,
+  infoboxCaption: 200,
+  infoboxFields: 40,
+  infoboxLabel: 60,
+  infoboxValue: 1000,
 };
+const INFOBOX_IMAGE_RE = /^\/api\/wiki\/media\/[a-f0-9-]{36}\.(jpg|png|webp|gif)$/;
 const REVISION_CAP = 500;
 const RECENT_CAP = 1000;
-const REV_CACHE_PAGES = 50;
-const ID_RE = /^[a-z0-9-]{1,64}$/;
+const SEARCH_CANDIDATES = 300;
+const MEDIA_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif)$/;
+const MEDIA_MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
 class WikiError extends Error {
   constructor(status, code, message, extra = {}) {
     super(message);
     this.status = status;
     this.body = { error: message, code, ...extra };
-  }
-}
-
-// Mutex procesu: jedna kolejka na katalog danych (nawet gdyby powstaly dwa magazyny na tym samym katalogu)
-const LOCKS = new Map();
-function withLock(key, fn) {
-  const prev = LOCKS.get(key) || Promise.resolve();
-  const run = prev.then(() => fn());
-  const tail = run.then(() => {}, () => {});
-  LOCKS.set(key, tail);
-  tail.then(() => { if (LOCKS.get(key) === tail) LOCKS.delete(key); });
-  return run;
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function atomicWrite(file, data) {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-  const fh = await fs.open(tmp, 'w');
-  try {
-    await fh.writeFile(data);
-    await fh.sync();
-  } finally {
-    await fh.close();
-  }
-  for (let i = 0; ; i++) {
-    try {
-      await fs.rename(tmp, file);
-      return;
-    } catch (e) {
-      // Windows potrafi chwilowo blokowac plik docelowy
-      if (i < 6 && ['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) { await sleep(25 * (i + 1)); continue; }
-      await fs.unlink(tmp).catch(() => {});
-      throw e;
-    }
   }
 }
 
@@ -112,6 +87,50 @@ function cleanSummary(v) {
   return s;
 }
 
+const oneLine = (s) => s.replace(CTRL_RE, ' ').replace(/\s+/g, ' ').trim();
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// Karta wiki: undefined = bez zmian, null = brak karty, obiekt = nowa karta (znormalizowana).
+// Wynik zawsze w postaci { title, image, imageCaption, fields: [{ label, value }] }; karta bez zadnej tresci -> null.
+function cleanInfobox(v) {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  const bad = (msg) => new WikiError(400, 'invalid', msg);
+  if (!isPlainObject(v)) throw bad('Karta wiki musi być obiektem');
+  const str = (x, name) => {
+    if (x === undefined || x === null) return '';
+    if (typeof x !== 'string') throw bad(`${name} karty wiki musi być tekstem`);
+    return x;
+  };
+  const title = oneLine(str(v.title, 'Tytuł'));
+  if (title.length > LIMITS.infoboxTitle) throw bad(`Tytuł karty wiki może mieć najwyżej ${LIMITS.infoboxTitle} znaków`);
+  const image = str(v.image, 'Obraz').trim();
+  if (image && !INFOBOX_IMAGE_RE.test(image)) throw bad('Obraz karty wiki musi być obrazem wgranym do wiki');
+  const imageCaption = oneLine(str(v.imageCaption, 'Podpis obrazu'));
+  if (imageCaption.length > LIMITS.infoboxCaption) throw bad(`Podpis obrazu może mieć najwyżej ${LIMITS.infoboxCaption} znaków`);
+  let rawFields = v.fields;
+  if (rawFields === undefined || rawFields === null) rawFields = [];
+  if (!Array.isArray(rawFields)) throw bad('Pola karty wiki muszą być listą');
+  if (rawFields.length > LIMITS.infoboxFields * 4) throw bad(`Karta wiki może mieć najwyżej ${LIMITS.infoboxFields} pól`);
+  const fields = [];
+  for (const f of rawFields) {
+    if (!isPlainObject(f)) throw bad('Nieprawidłowe pole karty wiki');
+    const label = oneLine(str(f.label, 'Nazwa pola'));
+    const value = str(f.value, 'Wartość pola')
+      .replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
+    if (!label) continue;
+    if (label.length > LIMITS.infoboxLabel) throw bad(`Nazwa pola karty wiki może mieć najwyżej ${LIMITS.infoboxLabel} znaków`);
+    if (value.length > LIMITS.infoboxValue) throw bad(`Wartość pola karty wiki może mieć najwyżej ${LIMITS.infoboxValue} znaków`);
+    fields.push({ label, value });
+  }
+  if (fields.length > LIMITS.infoboxFields) throw bad(`Karta wiki może mieć najwyżej ${LIMITS.infoboxFields} pól`);
+  if (!title && !image && !imageCaption && !fields.length) return null;
+  return { title, image, imageCaption, fields };
+}
+
+const infoboxJson = (ib) => (ib ? JSON.stringify(ib) : null);
+const sameInfobox = (a, b) => infoboxJson(a) === infoboxJson(b);
+
 function cleanBaseRev(v) {
   if (v === undefined || v === null) return null;
   if (!Number.isSafeInteger(v) || v < 0) throw new WikiError(400, 'invalid', 'Nieprawidłowy numer wersji (baseRev)');
@@ -138,7 +157,7 @@ const sameCats = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
 function publicPage(p) {
   if (!p) return null;
   const out = {
-    id: p.id, slug: p.slug, title: p.title, content: p.content || '', categories: p.categories || [], rev: p.rev,
+    id: p.id, slug: p.slug, title: p.title, content: p.content || '', categories: p.categories || [], infobox: p.infobox || null, rev: p.rev,
     createdAt: p.createdAt, createdBy: p.createdBy, updatedAt: p.updatedAt, updatedBy: p.updatedBy,
   };
   if (p.deleted) out.deleted = true;
@@ -146,7 +165,27 @@ function publicPage(p) {
   return out;
 }
 
+// Lista stron: czy jest karta wiki i jej obraz (miniatura)
+function listInfobox(json) {
+  const ib = parseJson(json, null);
+  return { hasInfobox: !!ib, image: (ib && typeof ib.image === 'string' && ib.image) || '' };
+}
+
 const isLive = (p) => p && !p.deleted && !p.redirectTo;
+
+function excerptOf(content) {
+  const t = plainText(content);
+  return t.length > 200 ? `${t.slice(0, 200).replace(/\s+\S*$/, '')}…` : t;
+}
+
+function parseJson(s, def) {
+  if (s === null || s === undefined) return def;
+  try {
+    return JSON.parse(s);
+  } catch (e) {
+    return def;
+  }
+}
 
 const SEED_CONTENT = `# Witaj w naszej wiki!
 
@@ -180,235 +219,442 @@ Zdjęcie dodasz przyciskiem obrazka w edytorze albo po prostu wklejając je ze s
 Historia każdej strony jest zapisywana, więc żadna zmiana nie przepadnie — zawsze można wrócić do starszej wersji.
 `;
 
+// Schemat modulu 'wiki-store' (kolejne kroki = migracje; nie zmieniaj istniejacych krokow, dopisuj nowe)
+const SCHEMA = [
+  `
+  CREATE TABLE pages (
+    rid INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    categories TEXT NOT NULL DEFAULT '[]',
+    rev INTEGER NOT NULL,
+    created_at TEXT,
+    created_by TEXT,
+    updated_at TEXT,
+    updated_by TEXT,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    redirect_to TEXT,
+    excerpt TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX pages_redirect_idx ON pages(redirect_to);
+  CREATE TABLE revisions (
+    page_id TEXT NOT NULL,
+    rev INTEGER NOT NULL,
+    slug TEXT,
+    title TEXT,
+    content TEXT NOT NULL DEFAULT '',
+    categories TEXT NOT NULL DEFAULT '[]',
+    by_json TEXT,
+    at TEXT,
+    summary TEXT NOT NULL DEFAULT '',
+    kind TEXT,
+    size INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (page_id, rev)
+  );
+  CREATE TABLE recent (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    page_id TEXT,
+    slug TEXT,
+    title TEXT,
+    rev INTEGER,
+    kind TEXT,
+    by_json TEXT,
+    at TEXT,
+    summary TEXT
+  );
+  CREATE TABLE links (
+    from_id TEXT NOT NULL,
+    to_slug TEXT NOT NULL,
+    PRIMARY KEY (from_id, to_slug)
+  );
+  CREATE INDEX links_to_idx ON links(to_slug);
+  CREATE TABLE media (
+    file TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT,
+    created_by TEXT,
+    data BLOB NOT NULL
+  );
+  CREATE VIRTUAL TABLE pages_fts USING fts5(title, body, cats, tokenize = 'unicode61 remove_diacritics 2');
+  `,
+  // 2: karta wiki (infobox) jako JSON; NULL = brak karty. Tekst karty trafia do kolumny body indeksu FTS.
+  `
+  ALTER TABLE pages ADD COLUMN infobox TEXT;
+  ALTER TABLE revisions ADD COLUMN infobox TEXT;
+  `,
+];
+
 function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_CAP } = {}) {
   if (!dataDir) throw new Error('createStore: brak dataDir');
-  const PAGES_FILE = path.join(dataDir, 'wiki-pages.json');
-  const REV_DIR = path.join(dataDir, 'wiki-revisions');
-  const lockKey = path.resolve(dataDir).toLowerCase();
+  let st = null; // { db, S }
 
-  let pages = new Map(); // slug -> page
-  let recent = [];
-  const links = new Map(); // slug -> string[] (tylko zywe strony)
-  const docCache = new Map(); // slug -> dane do wyszukiwania
-  const revCache = new Map(); // pageId -> Revision[]
-  let ready = null;
-
-  const lock = (fn) => withLock(lockKey, fn);
-
-  function reindex(slugs) {
-    for (const s of slugs) {
-      docCache.delete(s);
-      const p = pages.get(s);
-      if (isLive(p)) links.set(s, extractLinks(p.content));
-      else links.delete(s);
-    }
+  // ---------- przygotowanie bazy ----------
+  function prepareAll(db) {
+    const P = (sql) => db.prepare(sql);
+    return {
+      count: P('SELECT count(*) AS n FROM pages'),
+      bySlug: P('SELECT * FROM pages WHERE slug = ?'),
+      byId: P('SELECT * FROM pages WHERE id = ?'),
+      insertPage: P(`INSERT INTO pages (id, slug, title, content, categories, rev, created_at, created_by, updated_at, updated_by, deleted, redirect_to, excerpt, infobox)
+        VALUES (@id, @slug, @title, @content, @categories, @rev, @created_at, @created_by, @updated_at, @updated_by, @deleted, @redirect_to, @excerpt, @infobox)`),
+      updatePage: P(`UPDATE pages SET slug = @slug, title = @title, content = @content, categories = @categories, rev = @rev,
+        created_at = @created_at, created_by = @created_by, updated_at = @updated_at, updated_by = @updated_by,
+        deleted = @deleted, redirect_to = @redirect_to, excerpt = @excerpt, infobox = @infobox WHERE id = @id`),
+      deletePage: P('DELETE FROM pages WHERE id = ?'),
+      retarget: P('UPDATE pages SET redirect_to = ? WHERE redirect_to = ? AND slug <> ?'),
+      ftsDel: P('DELETE FROM pages_fts WHERE rowid = ?'),
+      ftsIns: P('INSERT INTO pages_fts (rowid, title, body, cats) VALUES (?, ?, ?, ?)'),
+      linksDel: P('DELETE FROM links WHERE from_id = ?'),
+      linkIns: P('INSERT OR IGNORE INTO links (from_id, to_slug) VALUES (?, ?)'),
+      revIns: P(`INSERT OR REPLACE INTO revisions (page_id, rev, slug, title, content, categories, by_json, at, summary, kind, size, infobox)
+        VALUES (@page_id, @rev, @slug, @title, @content, @categories, @by_json, @at, @summary, @kind, @size, @infobox)`),
+      revDropNewer: P('DELETE FROM revisions WHERE page_id = ? AND rev >= ?'),
+      revCap: P(`DELETE FROM revisions WHERE page_id = @id AND rev <= (
+        SELECT rev FROM revisions WHERE page_id = @id ORDER BY rev DESC LIMIT 1 OFFSET @cap)`),
+      revList: P('SELECT rev, title, by_json, at, summary, kind, size, infobox IS NOT NULL AS has_infobox FROM revisions WHERE page_id = ? ORDER BY rev DESC'),
+      revGet: P('SELECT * FROM revisions WHERE page_id = ? AND rev = ?'),
+      recentIns: P(`INSERT INTO recent (page_id, slug, title, rev, kind, by_json, at, summary)
+        VALUES (@page_id, @slug, @title, @rev, @kind, @by_json, @at, @summary)`),
+      recentCap: P('DELETE FROM recent WHERE seq <= (SELECT seq FROM recent ORDER BY seq DESC LIMIT 1 OFFSET ?)'),
+      recentList: P(`SELECT r.*, p.slug AS cur_slug FROM recent r
+        LEFT JOIN pages p ON p.id = r.page_id AND p.redirect_to IS NULL ORDER BY r.seq DESC LIMIT ?`),
+      backlinks: P(`SELECT DISTINCT p.slug, p.title FROM links l JOIN pages p ON p.id = l.from_id
+        WHERE p.deleted = 0 AND p.redirect_to IS NULL AND p.slug <> @slug
+          AND (l.to_slug = @slug OR l.to_slug IN (SELECT slug FROM pages WHERE redirect_to = @slug))`),
+      liveList: P(`SELECT slug, title, categories, updated_at, updated_by, excerpt, infobox FROM pages
+        WHERE deleted = 0 AND redirect_to IS NULL ORDER BY rid`),
+      liveCats: P('SELECT categories FROM pages WHERE deleted = 0 AND redirect_to IS NULL ORDER BY rid'),
+      titles: P('SELECT slug, title, redirect_to FROM pages WHERE deleted = 0'),
+      deletedList: P('SELECT slug, title, categories, updated_at, updated_by, rev FROM pages WHERE deleted = 1 AND redirect_to IS NULL ORDER BY rid'),
+      random: P('SELECT slug FROM pages WHERE deleted = 0 AND redirect_to IS NULL ORDER BY random() LIMIT 1'),
+      search: P(`SELECT p.slug, p.title, p.content, p.categories, p.infobox, bm25(pages_fts, 10.0, 1.0, 3.0) AS bm
+        FROM pages_fts JOIN pages p ON p.rid = pages_fts.rowid
+        WHERE pages_fts MATCH ? AND p.deleted = 0 AND p.redirect_to IS NULL
+        ORDER BY bm LIMIT ?`),
+      mediaIns: P('INSERT INTO media (file, mime, size, created_at, created_by, data) VALUES (?, ?, ?, ?, ?, ?)'),
+      mediaInsIgnore: P('INSERT OR IGNORE INTO media (file, mime, size, created_at, created_by, data) VALUES (?, ?, ?, ?, ?, ?)'),
+      mediaGet: P('SELECT mime, size, data FROM media WHERE file = ?'),
+    };
   }
 
-  async function persistPages(nextPages, nextRecent) {
-    const obj = { version: 1, pages: Object.fromEntries(nextPages), recent: nextRecent };
-    await atomicWrite(PAGES_FILE, JSON.stringify(obj));
+  function init() {
+    if (st && st.db.open) return st;
+    st = null;
+    const db = openWikiDb(dataDir);
+    ensureSchema(db, 'wiki-store', SCHEMA);
+    const S = prepareAll(db);
+    const ctx = { db, S };
+    if (S.count.get().n === 0) {
+      importLegacy(ctx);
+      if (S.count.get().n === 0) seed(ctx);
+    }
+    st = ctx;
+    return st;
   }
 
-  const revFile = (pageId) => {
-    if (!ID_RE.test(pageId)) throw new Error('Nieprawidłowe id strony');
-    return path.join(REV_DIR, `${pageId}.json`);
-  };
-
-  async function getRevs(pageId) {
-    if (revCache.has(pageId)) {
-      const r = revCache.get(pageId);
-      revCache.delete(pageId);
-      revCache.set(pageId, r);
-      return r;
-    }
-    let revs = [];
-    try {
-      const parsed = JSON.parse(await fs.readFile(revFile(pageId), 'utf8'));
-      if (Array.isArray(parsed.revisions)) revs = parsed.revisions;
-    } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
-    }
-    revCache.set(pageId, revs);
-    while (revCache.size > REV_CACHE_PAGES) revCache.delete(revCache.keys().next().value);
-    return revs;
+  // ---------- konwersje wierszy ----------
+  function rowToPage(r) {
+    if (!r) return undefined;
+    const p = {
+      id: r.id, slug: r.slug, title: r.title, content: r.content || '', categories: parseJson(r.categories, []), infobox: parseJson(r.infobox, null), rev: r.rev,
+      createdAt: r.created_at, createdBy: parseJson(r.created_by, null), updatedAt: r.updated_at, updatedBy: parseJson(r.updated_by, null),
+    };
+    if (r.deleted) p.deleted = true;
+    if (r.redirect_to) p.redirectTo = r.redirect_to;
+    return p;
   }
 
-  async function load() {
-    let raw = null;
-    try {
-      raw = await fs.readFile(PAGES_FILE, 'utf8');
-    } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
-    }
-    if (raw === null) {
-      // pierwsze uruchomienie: strona startowa
-      const now = new Date().toISOString();
-      const by = { id: 'system', name: 'Wiki' };
-      const page = {
-        id: crypto.randomUUID(), slug: 'start', title: 'Strona główna', content: SEED_CONTENT,
-        categories: ['Pomoc'], rev: 1, createdAt: now, createdBy: by, updatedAt: now, updatedBy: by,
-      };
-      const rev = makeRev(page, 'create', 'Utworzenie wiki', by, now);
-      await atomicWrite(revFile(page.id), JSON.stringify({ pageId: page.id, revisions: [rev] }));
-      const next = new Map([['start', page]]);
-      const nextRecent = [recentEntry(page, rev)];
-      await persistPages(next, nextRecent);
-      pages = next;
-      recent = nextRecent;
-    } else {
-      // uszkodzony plik NIE jest nadpisywany - blad i reczna naprawa
-      const parsed = JSON.parse(raw);
-      const map = new Map();
-      for (const [slug, p] of Object.entries((parsed && parsed.pages) || {})) {
-        if (isValidSlug(slug) && p && typeof p === 'object') map.set(slug, p);
-      }
-      pages = map;
-      recent = Array.isArray(parsed.recent) ? parsed.recent : [];
-    }
-    links.clear();
-    docCache.clear();
-    reindex([...pages.keys()]);
+  function pageParams(p) {
+    return {
+      id: p.id, slug: p.slug, title: p.title, content: p.content || '', categories: JSON.stringify(p.categories || []), rev: p.rev,
+      created_at: p.createdAt || null, created_by: p.createdBy ? JSON.stringify(p.createdBy) : null,
+      updated_at: p.updatedAt || null, updated_by: p.updatedBy ? JSON.stringify(p.updatedBy) : null,
+      deleted: p.deleted ? 1 : 0, redirect_to: p.redirectTo || null, excerpt: isLive(p) ? excerptOf(p.content) : '',
+      infobox: infoboxJson(p.infobox),
+    };
   }
 
-  function ensureReady() {
-    if (!ready) {
-      ready = lock(load).catch((e) => { ready = null; throw e; });
-    }
-    return ready;
+  // Indeks wyszukiwania i linki - tylko dla zywych stron
+  function syncDerived(S, id) {
+    const r = S.byId.get(id);
+    if (!r) return;
+    S.ftsDel.run(r.rid);
+    S.linksDel.run(r.id);
+    if (r.deleted || r.redirect_to) return;
+    const cats = parseJson(r.categories, []);
+    const ib = parseJson(r.infobox, null);
+    const body = [plainText(r.content), infoboxText(ib)].filter(Boolean).join(' ');
+    S.ftsIns.run(r.rid, foldText(r.title), foldText(body), cats.map(foldText).join(' | '));
+    for (const s of new Set([...extractLinks(r.content), ...infoboxLinks(ib)])) S.linkIns.run(r.id, s);
+  }
+
+  function insertPage(S, p) {
+    S.insertPage.run(pageParams(p));
+    syncDerived(S, p.id);
+  }
+
+  function updatePage(S, p) {
+    S.updatePage.run(pageParams(p));
+    syncDerived(S, p.id);
+  }
+
+  function removePage(S, id) {
+    const r = S.byId.get(id);
+    if (!r) return;
+    S.ftsDel.run(r.rid);
+    S.linksDel.run(id);
+    S.deletePage.run(id);
+  }
+
+  function revParams(r) {
+    const content = typeof r.content === 'string' ? r.content : '';
+    return {
+      page_id: r.pageId, rev: r.rev, slug: r.slug || null, title: r.title || '', content,
+      categories: JSON.stringify(Array.isArray(r.categories) ? r.categories : []), by_json: r.by ? JSON.stringify(r.by) : null,
+      at: r.at || null, summary: typeof r.summary === 'string' ? r.summary : '', kind: r.kind || 'edit', size: content.length,
+      infobox: infoboxJson(r.infobox),
+    };
+  }
+
+  function rowToRev(r) {
+    return {
+      pageId: r.page_id, rev: r.rev, slug: r.slug, title: r.title, content: r.content || '',
+      categories: parseJson(r.categories, []), infobox: parseJson(r.infobox, null), by: parseJson(r.by_json, null), at: r.at,
+      summary: r.summary || '', kind: r.kind,
+    };
   }
 
   function makeRev(page, kind, summary, by, at) {
     return {
       pageId: page.id, rev: page.rev, slug: page.slug, title: page.title, content: page.content || '',
-      categories: page.categories || [], by, at, summary: summary || '', kind,
+      categories: page.categories || [], infobox: page.infobox || null, by, at, summary: summary || '', kind,
     };
   }
 
-  function recentEntry(page, rev) {
-    return { pageId: page.id, slug: page.slug, title: page.title, rev: rev.rev, kind: rev.kind, by: rev.by, at: rev.at, summary: rev.summary };
+  // Nowa rewizja + wpis w ostatnich zmianach + przyciecie historii (najnowsza zawsze zostaje)
+  function addRevision(S, page, rev) {
+    S.revDropNewer.run(page.id, rev.rev);
+    S.revIns.run(revParams(rev));
+    S.revCap.run({ id: page.id, cap: Math.max(1, revisionCap) });
+    S.recentIns.run({
+      page_id: page.id, slug: page.slug, title: page.title, rev: rev.rev, kind: rev.kind,
+      by_json: JSON.stringify(rev.by), at: rev.at, summary: rev.summary,
+    });
+    S.recentCap.run(Math.max(1, recentCap));
   }
 
-  // Zatwierdzenie zmiany: najpierw rewizja, potem plik stron; pamiec aktualizowana dopiero po udanym zapisie
-  async function commit(nextPages, changedSlugs, page, rev) {
-    let nextRecent = recent;
-    if (rev) {
-      const old = await getRevs(page.id);
-      const revs = old.filter((r) => r.rev < rev.rev).concat(rev);
-      if (revs.length > revisionCap) revs.splice(0, revs.length - revisionCap);
-      await atomicWrite(revFile(page.id), JSON.stringify({ pageId: page.id, revisions: revs }));
-      revCache.set(page.id, revs);
-      nextRecent = [recentEntry(page, rev), ...recent].slice(0, recentCap);
+  function seed({ db, S }) {
+    const now = new Date().toISOString();
+    const by = { id: 'system', name: 'Wiki' };
+    const page = {
+      id: crypto.randomUUID(), slug: 'start', title: 'Strona główna', content: SEED_CONTENT,
+      categories: ['Pomoc'], rev: 1, createdAt: now, createdBy: by, updatedAt: now, updatedBy: by,
+    };
+    db.transaction(() => {
+      if (S.count.get().n !== 0) return;
+      insertPage(S, page);
+      addRevision(S, page, makeRev(page, 'create', 'Utworzenie wiki', by, now));
+    }).immediate();
+  }
+
+  // ---------- jednorazowy import starego formatu (pliki JSON) ----------
+  function importLegacy({ db, S }) {
+    const pagesFile = path.join(dataDir, 'wiki-pages.json');
+    const revDir = path.join(dataDir, 'wiki-revisions');
+    const mediaDir = path.join(dataDir, 'wiki-media');
+    const present = [pagesFile, revDir, mediaDir].filter((p) => fs.existsSync(p));
+    if (!present.length) return;
+
+    // 1) odczyt i walidacja wszystkiego PRZED zapisem; uszkodzony plik = blad, nic nie jest zmieniane
+    let legacyPages = {};
+    let legacyRecent = [];
+    if (fs.existsSync(pagesFile)) {
+      let parsed;
+      try {
+        parsed = JSON.parse(fs.readFileSync(pagesFile, 'utf8'));
+      } catch (e) {
+        throw new Error(`Import wiki: uszkodzony plik ${pagesFile} (${e.message}) - napraw go ręcznie`);
+      }
+      legacyPages = (parsed && typeof parsed.pages === 'object' && parsed.pages) || {};
+      legacyRecent = Array.isArray(parsed && parsed.recent) ? parsed.recent : [];
     }
-    await persistPages(nextPages, nextRecent);
-    pages = nextPages;
-    recent = nextRecent;
-    reindex(changedSlugs);
+    const legacyRevs = [];
+    if (fs.existsSync(revDir)) {
+      for (const f of fs.readdirSync(revDir)) {
+        if (!f.endsWith('.json')) continue; // np. pozostalosci .tmp
+        const file = path.join(revDir, f);
+        let parsed;
+        try {
+          parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+        } catch (e) {
+          throw new Error(`Import wiki: uszkodzony plik ${file} (${e.message}) - napraw go ręcznie`);
+        }
+        const pageId = (parsed && typeof parsed.pageId === 'string' && parsed.pageId) || f.slice(0, -5);
+        const revs = (Array.isArray(parsed && parsed.revisions) ? parsed.revisions : [])
+          .filter((r) => r && typeof r === 'object' && Number.isSafeInteger(r.rev) && r.rev > 0);
+        legacyRevs.push({ pageId, revs });
+      }
+    }
+    const legacyMedia = [];
+    if (fs.existsSync(mediaDir)) {
+      for (const f of fs.readdirSync(mediaDir)) {
+        const m = MEDIA_NAME_RE.exec(f);
+        if (!m) continue; // obce pliki zostaja w przemianowanym katalogu
+        const file = path.join(mediaDir, f);
+        const stat = fs.statSync(file);
+        if (!stat.isFile()) continue;
+        legacyMedia.push({ file: f, mime: MEDIA_MIME[m[1]], data: fs.readFileSync(file), at: stat.mtime.toISOString() });
+      }
+    }
+
+    // 2) jedna transakcja na wszystko
+    let counts;
+    db.transaction(() => {
+      if (S.count.get().n !== 0) return;
+      const ids = new Set();
+      const slugs = new Set();
+      let np = 0;
+      for (const [slug, p] of Object.entries(legacyPages)) {
+        if (!isValidSlug(slug) || !p || typeof p !== 'object' || slugs.has(slug)) continue;
+        let id = typeof p.id === 'string' && p.id ? p.id : crypto.randomUUID();
+        if (ids.has(id)) id = crypto.randomUUID();
+        ids.add(id);
+        slugs.add(slug);
+        insertPage(S, {
+          id, slug, title: typeof p.title === 'string' && p.title ? p.title : suggestedTitle(slug),
+          content: typeof p.content === 'string' ? p.content : '',
+          categories: Array.isArray(p.categories) ? p.categories.filter((c) => typeof c === 'string') : [],
+          rev: Number.isSafeInteger(p.rev) && p.rev > 0 ? p.rev : 1,
+          createdAt: p.createdAt, createdBy: p.createdBy, updatedAt: p.updatedAt, updatedBy: p.updatedBy,
+          deleted: !!p.deleted, redirectTo: typeof p.redirectTo === 'string' && p.redirectTo ? p.redirectTo : undefined,
+        });
+        np++;
+      }
+      let nr = 0;
+      for (const { pageId, revs } of legacyRevs) {
+        const sorted = revs.slice().sort((a, b) => a.rev - b.rev).slice(-Math.max(1, revisionCap));
+        for (const r of sorted) {
+          S.revIns.run(revParams({ ...r, pageId, infobox: null }));
+          nr++;
+        }
+      }
+      // ostatnie zmiany: w pliku najnowsze na poczatku, w tabeli najnowsze maja najwyzszy seq
+      const rec = legacyRecent.filter((e) => e && typeof e === 'object').slice(0, Math.max(1, recentCap)).reverse();
+      for (const e of rec) {
+        S.recentIns.run({
+          page_id: e.pageId || null, slug: e.slug || null, title: e.title || '', rev: Number.isSafeInteger(e.rev) ? e.rev : null,
+          kind: e.kind || null, by_json: e.by ? JSON.stringify(e.by) : null, at: e.at || null, summary: e.summary || '',
+        });
+      }
+      for (const m of legacyMedia) S.mediaInsIgnore.run(m.file, m.mime, m.data.length, m.at, null, m.data);
+      counts = { pages: np, revisions: nr, recent: rec.length, media: legacyMedia.length };
+    }).immediate();
+    if (!counts) return;
+
+    // 3) dopiero po udanym zapisie: zmiana nazw starych plikow (nie kasujemy)
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    for (const p of present) {
+      try {
+        fs.renameSync(p, `${p}.migrated-${stamp}`);
+      } catch (e) {
+        console.error(`Wiki: import udany, ale nie udało się zmienić nazwy ${p}: ${e.message}`);
+      }
+    }
+    console.log(`Wiki: zaimportowano stare dane do bazy (stron: ${counts.pages}, rewizji: ${counts.revisions}, ostatnich zmian: ${counts.recent}, obrazów: ${counts.media})`);
+  }
+
+  // ---------- pomocnicze odczyty ----------
+  function getBySlug(S, slug) {
+    return rowToPage(S.bySlug.get(slug));
   }
 
   // Podaza za przekierowaniami (max 5 skokow); zwraca tez strony usuniete
-  function resolve(slug) {
-    let p = pages.get(slug);
+  function resolve(S, slug) {
+    let p = getBySlug(S, slug);
     let redirectedFrom;
     for (let i = 0; p && p.redirectTo && i < 5; i++) {
       redirectedFrom = redirectedFrom || slug;
-      p = pages.get(p.redirectTo);
+      p = getBySlug(S, p.redirectTo);
     }
     if (p && p.redirectTo) p = undefined;
     return { page: p, redirectedFrom };
   }
 
-  function livePage(slug) {
-    const p = pages.get(slug);
+  function livePage(S, slug) {
+    const p = getBySlug(S, slug);
     if (!p || p.redirectTo) throw new WikiError(404, 'missing', 'Nie ma takiej strony', { slug, suggestedTitle: suggestedTitle(slug) });
     if (p.deleted) throw new WikiError(409, 'deleted', 'Strona jest w koszu', { slug });
     return p;
   }
 
+  function backlinksOf(S, slug) {
+    return S.backlinks.all({ slug }).map((r) => ({ slug: r.slug, title: r.title }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+  }
+
+  // Zapis w transakcji BEGIN IMMEDIATE; blad (np. WikiError) wycofuje wszystko
+  function write(fn) {
+    const { db, S } = init();
+    return db.transaction(() => fn(S)).immediate();
+  }
+
   // ---------- odczyty ----------
   async function getPage(slug) {
-    await ensureReady();
-    const { page, redirectedFrom } = resolve(slug);
+    const { S } = init();
+    const { page, redirectedFrom } = resolve(S, slug);
     if (!page || page.deleted) {
       throw new WikiError(404, 'missing', 'Nie ma takiej strony', {
         slug, suggestedTitle: suggestedTitle(slug), ...(page && page.deleted ? { deleted: true } : {}),
       });
     }
-    return { page: publicPage(page), backlinks: backlinksOf(page.slug), ...(redirectedFrom ? { redirectedFrom } : {}) };
-  }
-
-  function backlinksOf(slug) {
-    const aliases = new Set([slug]);
-    for (const [s, p] of pages) if (p.redirectTo === slug) aliases.add(s);
-    const out = [];
-    for (const [s, ls] of links) {
-      if (s === slug) continue;
-      if (ls.some((l) => aliases.has(l))) out.push({ slug: s, title: pages.get(s).title });
-    }
-    return out.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+    return { page: publicPage(page), backlinks: backlinksOf(S, page.slug), ...(redirectedFrom ? { redirectedFrom } : {}) };
   }
 
   async function backlinks(slug) {
-    await ensureReady();
-    return backlinksOf(slug);
-  }
-
-  function docFor(p) {
-    let d = docCache.get(p.slug);
-    if (d && d.rev === p.rev && d.id === p.id) return d;
-    const plain = plainText(p.content);
-    d = {
-      id: p.id, rev: p.rev, plain, fPlain: foldText(plain), fTitle: foldText(p.title),
-      titleTokens: tokenize(p.title, 100).join(' '), fCats: (p.categories || []).map(foldText),
-    };
-    docCache.set(p.slug, d);
-    return d;
-  }
-
-  function excerpt(p) {
-    const t = docFor(p).plain;
-    return t.length > 200 ? `${t.slice(0, 200).replace(/\s+\S*$/, '')}…` : t;
+    return backlinksOf(init().S, slug);
   }
 
   async function listPages({ q = '', category = '', sort = 'title', limit = 50, offset = 0 } = {}) {
-    await ensureReady();
+    const { S } = init();
     const fq = foldText(q.trim());
     const fc = foldText(category.trim());
-    let list = [...pages.values()].filter(isLive);
-    if (fc) list = list.filter((p) => (p.categories || []).some((c) => foldText(c) === fc));
-    if (fq) list = list.filter((p) => docFor(p).fTitle.includes(fq) || docFor(p).fCats.some((c) => c.includes(fq)));
-    if (sort === 'updated') list.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    let list = S.liveList.all().map((r) => ({ ...r, cats: parseJson(r.categories, []) }));
+    if (fc) list = list.filter((p) => p.cats.some((c) => foldText(c) === fc));
+    if (fq) list = list.filter((p) => foldText(p.title).includes(fq) || p.cats.some((c) => foldText(c).includes(fq)));
+    if (sort === 'updated') list.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
     else list.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
     const total = list.length;
     const pageItems = list.slice(offset, offset + limit).map((p) => ({
-      slug: p.slug, title: p.title, categories: p.categories || [], updatedAt: p.updatedAt, updatedBy: p.updatedBy, excerpt: excerpt(p),
+      slug: p.slug, title: p.title, categories: p.cats, updatedAt: p.updated_at, updatedBy: parseJson(p.updated_by, null), excerpt: p.excerpt,
+      ...listInfobox(p.infobox),
     }));
     return { pages: pageItems, total };
   }
 
   async function titles() {
-    await ensureReady();
-    const out = [];
-    for (const p of pages.values()) {
-      if (p.deleted) continue;
-      if (p.redirectTo) out.push({ slug: p.slug, title: p.title, redirectTo: p.redirectTo });
-      else out.push({ slug: p.slug, title: p.title });
-    }
-    return out.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+    const { S } = init();
+    return S.titles.all()
+      .map((r) => (r.redirect_to ? { slug: r.slug, title: r.title, redirectTo: r.redirect_to } : { slug: r.slug, title: r.title }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'pl'));
   }
 
   async function listDeleted() {
-    await ensureReady();
-    return [...pages.values()].filter((p) => p.deleted && !p.redirectTo)
-      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
-      .map((p) => ({ slug: p.slug, title: p.title, categories: p.categories || [], deletedAt: p.updatedAt, deletedBy: p.updatedBy, rev: p.rev }));
+    const { S } = init();
+    return S.deletedList.all()
+      .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
+      .map((r) => ({
+        slug: r.slug, title: r.title, categories: parseJson(r.categories, []), deletedAt: r.updated_at, deletedBy: parseJson(r.updated_by, null), rev: r.rev,
+      }));
   }
 
   async function categories() {
-    await ensureReady();
+    const { S } = init();
     const m = new Map();
-    for (const p of pages.values()) {
-      if (!isLive(p)) continue;
-      for (const c of p.categories || []) {
+    for (const r of S.liveCats.all()) {
+      for (const c of parseJson(r.categories, [])) {
         const k = foldText(c);
         const e = m.get(k);
         if (e) e.count++;
@@ -419,26 +665,15 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
   }
 
   async function random() {
-    await ensureReady();
-    const live = [...pages.values()].filter(isLive);
-    if (!live.length) return null;
-    return live[crypto.randomInt(live.length)].slug;
+    const r = init().S.random.get();
+    return r ? r.slug : null;
   }
 
   async function recentChanges(limit = 50) {
-    await ensureReady();
-    const byId = new Map();
-    for (const p of pages.values()) if (!p.redirectTo) byId.set(p.id, p);
-    return recent.slice(0, limit).map((e) => {
-      const cur = byId.get(e.pageId);
-      return { slug: cur ? cur.slug : e.slug, title: e.title, rev: e.rev, kind: e.kind, by: e.by, at: e.at, summary: e.summary };
-    });
-  }
-
-  function countOcc(hay, needle, cap) {
-    let n = 0;
-    for (let i = hay.indexOf(needle); i !== -1 && n < cap; i = hay.indexOf(needle, i + needle.length)) n++;
-    return n;
+    const { S } = init();
+    return S.recentList.all(limit).map((e) => ({
+      slug: e.cur_slug || e.slug, title: e.title, rev: e.rev, kind: e.kind, by: parseJson(e.by_json, null), at: e.at, summary: e.summary || '',
+    }));
   }
 
   const isWordStart = (hay, i) => i === 0 || !/[\p{L}\p{N}]/u.test(hay[i - 1]);
@@ -482,60 +717,68 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
     return { snippet: prefix + plain.slice(start, end) + suffix, matches };
   }
 
+  // FTS5: kazde slowo jako prefiks ("slowo"*), wszystkie slowa wymagane (AND); maks. 8 slow (tokenize).
+  // Wynik = bm25 (tytul x10, kategorie x3, tresc x1) przeskalowany do 0..10 + premie za trafienia w tytule.
   async function search(q, limit = 20) {
-    await ensureReady();
+    const { S } = init();
     const tokens = tokenize(q);
     if (!tokens.length) return [];
-    const joined = tokens.join(' ');
-    const results = [];
-    for (const p of pages.values()) {
-      if (!isLive(p)) continue;
-      const d = docFor(p);
-      let score = 0;
-      let ok = true;
-      for (const t of tokens) {
-        let s = 0;
-        const ti = countOcc(d.fTitle, t, 3);
-        if (ti) s += 30 * ti + (hasWordStart(d.fTitle, t) ? 10 : 0);
-        const ci = countOcc(d.fPlain, t, 20);
-        if (ci) s += ci + (hasWordStart(d.fPlain, t) ? 2 : 0);
-        if (d.fCats.some((c) => c.includes(t))) s += 5;
-        if (!s) { ok = false; break; }
-        score += s;
-      }
-      if (!ok) continue;
-      if (d.titleTokens === joined) score += 50;
-      else if (d.titleTokens.startsWith(joined)) score += 20;
-      const { snippet, matches } = makeSnippet(d.plain, d.fPlain, tokens);
-      results.push({ slug: p.slug, title: p.title, snippet, matches, score, categories: p.categories || [] });
+    const match = tokens.map((t) => `"${t.replace(/"/g, '""')}"*`).join(' AND ');
+    let rows;
+    try {
+      rows = S.search.all(match, SEARCH_CANDIDATES);
+    } catch (e) {
+      return []; // np. slowo, ktore tokenizer FTS w calosci pomija
     }
+    if (!rows.length) return [];
+    const joined = tokens.join(' ');
+    const best = Math.min(...rows.map((r) => r.bm)) || -1;
+    const results = rows.map((r) => {
+      const fTitle = foldText(r.title);
+      let bonus = 0;
+      for (const t of tokens) if (hasWordStart(fTitle, t)) bonus += 30;
+      const titleTokens = tokenize(r.title, 100).join(' ');
+      if (titleTokens === joined) bonus += 50;
+      else if (titleTokens.startsWith(joined)) bonus += 20;
+      const rel = best < 0 ? Math.max(0, r.bm / best) : 0;
+      let plain = plainText(r.content);
+      const fContent = foldText(plain);
+      if (!tokens.some((t) => fContent.includes(t))) {
+        const ibText = infoboxText(parseJson(r.infobox, null));
+        if (ibText && tokens.some((t) => foldText(ibText).includes(t))) plain = ibText;
+      }
+      const { snippet, matches } = makeSnippet(plain, foldText(plain), tokens);
+      return {
+        slug: r.slug, title: r.title, snippet, matches, score: Math.round((bonus + 10 * rel) * 100) / 100,
+        categories: parseJson(r.categories, []),
+      };
+    });
     results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'pl'));
     return results.slice(0, limit);
   }
 
   async function history(slug) {
-    await ensureReady();
-    const { page } = resolve(slug);
+    const { S } = init();
+    const { page } = resolve(S, slug);
     if (!page) throw new WikiError(404, 'missing', 'Nie ma takiej strony', { slug, suggestedTitle: suggestedTitle(slug) });
-    const revs = await getRevs(page.id);
     return {
       slug: page.slug, title: page.title, ...(page.deleted ? { deleted: true } : {}),
-      revisions: revs.slice().reverse().map((r) => ({
-        rev: r.rev, title: r.title, by: r.by, at: r.at, summary: r.summary, kind: r.kind, size: (r.content || '').length,
+      revisions: S.revList.all(page.id).map((r) => ({
+        rev: r.rev, title: r.title, by: parseJson(r.by_json, null), at: r.at, summary: r.summary || '', kind: r.kind, size: r.size, hasInfobox: !!r.has_infobox,
       })),
     };
   }
 
   async function revision(slug, revNo) {
-    await ensureReady();
-    const { page } = resolve(slug);
+    const { S } = init();
+    const { page } = resolve(S, slug);
     if (!page) throw new WikiError(404, 'missing', 'Nie ma takiej strony', { slug, suggestedTitle: suggestedTitle(slug) });
-    const r = (await getRevs(page.id)).find((x) => x.rev === revNo);
+    const r = S.revGet.get(page.id, revNo);
     if (!r) throw new WikiError(404, 'no-revision', 'Nie ma takiej wersji strony');
-    return { ...r, slug: page.slug };
+    return { ...rowToRev(r), slug: page.slug };
   }
 
-  // ---------- zapisy (zawsze pod mutexem) ----------
+  // ---------- zapisy (transakcje) ----------
   async function savePage(slug, input, user) {
     requireSlug(slug);
     const title = cleanTitle(input.title);
@@ -543,46 +786,46 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
     const cats = cleanCategories(input.categories);
     const summary = cleanSummary(input.summary);
     const baseRev = cleanBaseRev(input.baseRev);
-    await ensureReady();
-    return lock(async () => {
+    const infobox = cleanInfobox(input.infobox); // undefined = bez zmian
+    return write((S) => {
       const by = userRef(user);
       const now = new Date().toISOString();
-      const cur = pages.get(slug);
-      const next = new Map(pages);
+      const cur = getBySlug(S, slug);
       const creating = !baseRev; // null lub 0
       if (!cur || cur.redirectTo) {
         if (!creating) {
           throw new WikiError(409, 'conflict', 'Strona została w międzyczasie usunięta lub przeniesiona', { current: null });
         }
+        // tworzenie na adresie przekierowania zastepuje przekierowanie
+        if (cur) removePage(S, cur.id);
         const page = {
-          id: crypto.randomUUID(), slug, title, content, categories: cats, rev: 1,
+          id: crypto.randomUUID(), slug, title, content, categories: cats, infobox: infobox || null, rev: 1,
           createdAt: now, createdBy: by, updatedAt: now, updatedBy: by,
         };
-        const rev = makeRev(page, 'create', summary, by, now);
-        next.set(slug, page);
-        await commit(next, [slug], page, rev);
+        insertPage(S, page);
+        addRevision(S, page, makeRev(page, 'create', summary, by, now));
         return { status: 'created', page: publicPage(page) };
       }
       if (cur.deleted) {
         // ponowne utworzenie strony z kosza - historia zostaje
         if (!creating && baseRev !== cur.rev) throw new WikiError(409, 'conflict', 'Strona została zmieniona przez kogoś innego', { current: publicPage(cur) });
-        const page = { ...cur, title, content, categories: cats, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
+        const ib = infobox !== undefined ? infobox : (creating ? null : cur.infobox || null);
+        const page = { ...cur, title, content, categories: cats, infobox: ib, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
         delete page.deleted;
-        const rev = makeRev(page, 'create', summary, by, now);
-        next.set(slug, page);
-        await commit(next, [slug], page, rev);
+        updatePage(S, page);
+        addRevision(S, page, makeRev(page, 'create', summary, by, now));
         return { status: 'created', page: publicPage(page) };
       }
       if (baseRev !== cur.rev) {
         throw new WikiError(409, 'conflict', 'Ktoś zmienił tę stronę w międzyczasie', { current: publicPage(cur) });
       }
-      if (cur.title === title && cur.content === content && sameCats(cur.categories, cats)) {
+      const ib = infobox !== undefined ? infobox : cur.infobox || null;
+      if (cur.title === title && cur.content === content && sameCats(cur.categories, cats) && sameInfobox(cur.infobox, ib)) {
         return { status: 'unchanged', page: publicPage(cur) };
       }
-      const page = { ...cur, title, content, categories: cats, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
-      const rev = makeRev(page, 'edit', summary, by, now);
-      next.set(slug, page);
-      await commit(next, [slug], page, rev);
+      const page = { ...cur, title, content, categories: cats, infobox: ib, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
+      updatePage(S, page);
+      addRevision(S, page, makeRev(page, 'edit', summary, by, now));
       return { status: 'updated', page: publicPage(page) };
     });
   }
@@ -596,38 +839,32 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
     else target = slugify(input.newSlug);
     if (!isValidSlug(target)) throw new WikiError(400, 'bad-slug', 'Z tego tytułu nie da się utworzyć adresu strony');
     const summary = cleanSummary(input.summary);
-    await ensureReady();
-    return lock(async () => {
+    return write((S) => {
       const by = userRef(user);
       const now = new Date().toISOString();
-      const cur = livePage(slug);
+      const cur = livePage(S, slug);
       if (target === slug) {
         if (cur.title === newTitle) return { status: 'unchanged', page: publicPage(cur) };
         const page = { ...cur, title: newTitle, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
-        const next = new Map(pages).set(slug, page);
-        await commit(next, [slug], page, makeRev(page, 'rename', summary || `Zmiana tytułu: „${cur.title}” → „${newTitle}”`, by, now));
+        updatePage(S, page);
+        addRevision(S, page, makeRev(page, 'rename', summary || `Zmiana tytułu: „${cur.title}” → „${newTitle}”`, by, now));
         return { status: 'renamed', page: publicPage(page) };
       }
       if (slug === 'start') throw new WikiError(400, 'protected', 'Nie można zmienić adresu strony głównej (można zmienić jej tytuł)');
-      const existing = pages.get(target);
+      const existing = getBySlug(S, target);
       if (existing && !existing.redirectTo) {
         throw new WikiError(409, 'exists', 'Strona o tym adresie już istnieje', { slug: target });
       }
-      const next = new Map(pages);
+      if (existing) removePage(S, existing.id); // przekierowanie na docelowym adresie znika
       const page = { ...cur, slug: target, title: newTitle, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
-      next.delete(slug);
-      next.set(target, page);
-      next.set(slug, {
-        id: crypto.randomUUID(), slug, title: cur.title, content: '', categories: [], rev: 1,
+      updatePage(S, page);
+      insertPage(S, {
+        id: crypto.randomUUID(), slug, title: cur.title, content: '', categories: [], infobox: null, rev: 1,
         createdAt: now, createdBy: by, updatedAt: now, updatedBy: by, redirectTo: target,
       });
       // przekierowania na stary adres wskazuja od razu na nowy (bez lancuchow)
-      const changed = [slug, target];
-      for (const [s, p] of next) {
-        if (p.redirectTo === slug && s !== slug) { next.set(s, { ...p, redirectTo: target }); changed.push(s); }
-      }
-      const rev = makeRev(page, 'rename', summary || `Przeniesiono z „${cur.title}” (${slug})`, by, now);
-      await commit(next, changed, page, rev);
+      S.retarget.run(target, slug, slug);
+      addRevision(S, page, makeRev(page, 'rename', summary || `Przeniesiono z „${cur.title}” (${slug})`, by, now));
       return { status: 'renamed', page: publicPage(page), redirectFrom: slug };
     });
   }
@@ -635,24 +872,21 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
   async function deletePage(slug, input, user) {
     requireSlug(slug);
     const summary = cleanSummary(input && input.summary);
-    await ensureReady();
-    return lock(async () => {
+    return write((S) => {
       const by = userRef(user);
       const now = new Date().toISOString();
-      const cur = pages.get(slug);
+      const cur = getBySlug(S, slug);
       if (!cur) throw new WikiError(404, 'missing', 'Nie ma takiej strony', { slug, suggestedTitle: suggestedTitle(slug) });
       if (cur.redirectTo) {
         // samo przekierowanie usuwamy calkiem (nie ma tresci)
-        const next = new Map(pages);
-        next.delete(slug);
-        await commit(next, [slug], null, null);
+        removePage(S, cur.id);
         return { status: 'redirect-removed' };
       }
       if (slug === 'start') throw new WikiError(400, 'protected', 'Strony głównej nie można usunąć');
       if (cur.deleted) throw new WikiError(409, 'deleted', 'Strona jest już w koszu');
       const page = { ...cur, deleted: true, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
-      const next = new Map(pages).set(slug, page);
-      await commit(next, [slug], page, makeRev(page, 'delete', summary, by, now));
+      updatePage(S, page);
+      addRevision(S, page, makeRev(page, 'delete', summary, by, now));
       return { status: 'deleted', page: publicPage(page) };
     });
   }
@@ -660,17 +894,16 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
   async function restoreDeleted(slug, input, user) {
     requireSlug(slug);
     const summary = cleanSummary(input && input.summary);
-    await ensureReady();
-    return lock(async () => {
+    return write((S) => {
       const by = userRef(user);
       const now = new Date().toISOString();
-      const cur = pages.get(slug);
+      const cur = getBySlug(S, slug);
       if (!cur || cur.redirectTo) throw new WikiError(404, 'missing', 'Nie ma takiej strony w koszu', { slug });
       if (!cur.deleted) throw new WikiError(409, 'not-deleted', 'Strona nie jest w koszu');
       const page = { ...cur, rev: cur.rev + 1, updatedAt: now, updatedBy: by };
       delete page.deleted;
-      const next = new Map(pages).set(slug, page);
-      await commit(next, [slug], page, makeRev(page, 'undelete', summary, by, now));
+      updatePage(S, page);
+      addRevision(S, page, makeRev(page, 'undelete', summary, by, now));
       return { status: 'restored', page: publicPage(page) };
     });
   }
@@ -680,30 +913,46 @@ function createStore({ dataDir, revisionCap = REVISION_CAP, recentCap = RECENT_C
     const revNo = input && input.rev;
     if (!Number.isSafeInteger(revNo) || revNo < 1) throw new WikiError(400, 'invalid', 'Nieprawidłowy numer wersji');
     const summary = cleanSummary(input.summary);
-    await ensureReady();
-    return lock(async () => {
+    return write((S) => {
       const by = userRef(user);
       const now = new Date().toISOString();
-      const cur = livePage(slug);
-      const old = (await getRevs(cur.id)).find((r) => r.rev === revNo);
-      if (!old) throw new WikiError(404, 'no-revision', 'Nie ma takiej wersji strony');
-      if (cur.title === old.title && cur.content === old.content && sameCats(cur.categories, old.categories)) {
+      const cur = livePage(S, slug);
+      const row = S.revGet.get(cur.id, revNo);
+      if (!row) throw new WikiError(404, 'no-revision', 'Nie ma takiej wersji strony');
+      const old = rowToRev(row);
+      if (cur.title === old.title && cur.content === old.content && sameCats(cur.categories, old.categories) && sameInfobox(cur.infobox, old.infobox)) {
         return { status: 'unchanged', page: publicPage(cur) };
       }
       const page = {
-        ...cur, title: old.title, content: old.content, categories: old.categories || [], rev: cur.rev + 1, updatedAt: now, updatedBy: by,
+        ...cur, title: old.title, content: old.content, categories: old.categories || [], infobox: old.infobox || null, rev: cur.rev + 1, updatedAt: now, updatedBy: by,
       };
-      const next = new Map(pages).set(slug, page);
-      await commit(next, [slug], page, makeRev(page, 'restore', summary || `Przywrócono wersję ${revNo}`, by, now));
+      updatePage(S, page);
+      addRevision(S, page, makeRev(page, 'restore', summary || `Przywrócono wersję ${revNo}`, by, now));
       return { status: 'restored', page: publicPage(page) };
     });
   }
 
+  // ---------- media (BLOB) ----------
+  async function addMedia(ext, data, user) {
+    const mime = MEDIA_MIME[ext];
+    if (!mime || !Buffer.isBuffer(data)) throw new Error('addMedia: nieprawidłowe dane');
+    const name = `${crypto.randomUUID()}.${ext}`;
+    write((S) => S.mediaIns.run(name, mime, data.length, new Date().toISOString(), user && user.id ? String(user.id) : null, data));
+    return name;
+  }
+
+  // null gdy brak; nazwa musi byc juz zwalidowana (MEDIA_NAME_RE)
+  async function getMedia(file) {
+    if (!MEDIA_NAME_RE.test(file)) return null;
+    const r = init().S.mediaGet.get(file);
+    return r ? { mime: r.mime, size: r.size, data: r.data } : null;
+  }
+
   return {
-    ready: ensureReady,
+    ready: async () => { init(); },
     getPage, backlinks, listPages, titles, listDeleted, categories, random, recentChanges, search,
-    history, revision, savePage, renamePage, deletePage, restoreDeleted, restoreRevision,
+    history, revision, savePage, renamePage, deletePage, restoreDeleted, restoreRevision, addMedia, getMedia,
   };
 }
 
-module.exports = { createStore, WikiError, LIMITS, atomicWrite };
+module.exports = { createStore, WikiError, LIMITS, MEDIA_NAME_RE, MEDIA_MIME, SCHEMA };

@@ -7,6 +7,8 @@ import { api, categoryPath, fmtDate, KIND_LABELS, pagePath, slugify, userName } 
 import { useWikiData } from './wikiData';
 import { useWikiAuth } from './WikiAuth';
 import { setWikiTitle } from './PageView';
+import { PageThumb } from './Infobox';
+import { isMediaUrl } from './infoboxModel';
 import { alertSx, Card, fieldSx, GhostButton, GoldButton, linkSx, Loading, PageHeading } from './wikiUi';
 
 // Prosty hook: pobierz i trzymaj stan ladowania/bledu
@@ -33,9 +35,17 @@ const ErrorBox = ({ error, onRetry }) => (
   </Alert>
 );
 
-const Row = ({ children }) => (
-  <Box component="li" sx={{ p: 1.5, borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(var(--accent-rgb),0.15)' }}>
-    {children}
+// Wiersz listy; z miniatura zdjecia karty, gdy strona ja ma
+const Row = ({ children, image, thumbSize = 52 }) => (
+  <Box component="li" sx={{ p: 1.5, borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(var(--accent-rgb),0.15)', display: isMediaUrl(image) ? 'flex' : 'block', gap: 1.5, alignItems: 'flex-start' }}>
+    {isMediaUrl(image) ? (
+      <>
+        <PageThumb src={image} size={thumbSize} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
+      </>
+    ) : (
+      children
+    )}
   </Box>
 );
 const RowList = ({ children }) => <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>{children}</Box>;
@@ -109,7 +119,7 @@ export const SearchPage = () => {
           </Typography>
           <RowList>
             {results.map((r) => (
-              <Row key={r.slug}>
+              <Row key={r.slug} image={r.image}>
                 <Box component={Link} to={pagePath(r.slug)} sx={{ ...linkSx, fontWeight: 700, fontSize: '1.05rem' }}>{r.title}</Box>
                 {(r.categories || []).length > 0 && <Typography component="span" sx={{ color: 'var(--ink-dim)', fontSize: '0.8rem', ml: 1 }}>{r.categories.join(' · ')}</Typography>}
                 <Snippet text={r.snippet} matches={r.matches} />
@@ -151,7 +161,7 @@ export const RecentPage = () => {
           <Typography sx={{ color: 'var(--gold)', fontWeight: 700, mb: 1, textTransform: 'capitalize' }}>{g.day}</Typography>
           <RowList>
             {g.items.map((c) => (
-              <Row key={`${c.slug}-${c.rev}`}>
+              <Row key={`${c.slug}-${c.rev}`} image={c.image} thumbSize={40}>
                 <Typography sx={{ fontSize: '0.95rem' }}>
                   <span style={{ color: 'var(--ink-dim)' }}>{new Date(c.at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span>{' '}
                   <Box component={Link} to={pagePath(c.slug)} sx={{ ...linkSx, fontWeight: 700 }}>{c.title}</Box>{' '}
@@ -197,7 +207,7 @@ export const CategoriesPage = () => {
 const PageList = ({ pages }) => (
   <RowList>
     {pages.map((p) => (
-      <Row key={p.slug}>
+      <Row key={p.slug} image={p.image}>
         <Box component={Link} to={pagePath(p.slug)} sx={{ ...linkSx, fontWeight: 700 }}>{p.title}</Box>
         <Typography component="span" sx={{ color: 'var(--ink-dim)', fontSize: '0.82rem', ml: 1 }}>
           {fmtDate(p.updatedAt)}{p.updatedBy ? ` · ${userName(p.updatedBy)}` : ''}

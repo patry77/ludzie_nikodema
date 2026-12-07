@@ -89,7 +89,10 @@ const slugFromHref = (href) => {
 /**
  * Istniejace strony bierze z WikiDataContext (/titles); bez listy nie ma czerwonych linkow.
  */
-const WikiMarkdown = ({ content }) => {
+// Tryb inline (wartosci karty): tylko podstawowe formatowanie i linki; pojedyncze Entery = nowe wiersze
+const INLINE_ALLOWED = ['p', 'strong', 'em', 'del', 'a', 'code', 'br', 'ul', 'ol', 'li'];
+
+const WikiMarkdown = ({ content, inline = false }) => {
   const data = useWikiData();
   const existing = data ? data.existing : null;
   const titleToSlug = data ? data.titleToSlug : null;
@@ -135,9 +138,15 @@ const WikiMarkdown = ({ content }) => {
   );
 
   return (
-    <div className="wiki-md">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkWiki]} components={components} skipHtml>
-        {content || ''}
+    <div className={inline ? 'wiki-md wiki-md-inline' : 'wiki-md'}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkWiki]}
+        components={components}
+        skipHtml
+        allowedElements={inline ? INLINE_ALLOWED : undefined}
+        unwrapDisallowed={inline}
+      >
+        {inline ? String(content || '').replace(/\r?\n/g, '  \n') : content || ''}
       </ReactMarkdown>
     </div>
   );

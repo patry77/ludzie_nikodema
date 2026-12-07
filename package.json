@@ -13,15 +13,15 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "express": "^4.18.2",
+    "better-sqlite3-multiple-ciphers": "12.4.1",
     "cors": "^2.8.5",
-    "uuid": "^9.0.1",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
     "nodemailer": "^6.9.7",
-    "dotenv": "^16.3.1"
+    "uuid": "^9.0.1"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1",
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "nodemon": "^3.0.1"
   }
 }
-

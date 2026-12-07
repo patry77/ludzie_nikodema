@@ -1,13 +1,16 @@
 'use strict';
 // Konta wiki: rejestracja (konto czeka na akceptacje admina), logowanie, sesje w ciasteczku, panel admina.
-// Pliki: data/wiki-users.json  { users: [User] }   (note zaszyfrowane AES-256-GCM)
-//        data/wiki-sessions.json { sessions: { [sha256(token)]: { userId, createdAt, refreshedAt } } }
+// Dane w zaszyfrowanej bazie data/wiki.db (db.js, SQLCipher):
+//   wiki_users    (id, username_lower UNIQUE, status, role, data = rekord User jako JSON; noteEnc dodatkowo AES-256-GCM)
+//   wiki_sessions (token_hash = sha256(token), user_id -> wiki_users ON DELETE CASCADE, created_at, refreshed_at)
 // Do klienta trafia tylko token w ciasteczku HttpOnly; na serwerze zapisany jest wylacznie jego skrot.
+// Stare pliki wiki-users.json / wiki-sessions.json sa jednorazowo importowane i zmieniane na *.migrated-<czas>.
 
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const cu = require('./cryptoUtil');
+const { openWikiDb, ensureSchema, closeWikiDb } = require('./db');
 
 const COOKIE = 'wiki_session';
 const DAY = 24 * 60 * 60 * 1000;
@@ -79,92 +82,155 @@ function parseCookies(header) {
 }
 
 module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPasswordLoginDisabled = () => false }) {
-  const USERS_FILE = path.join(dataDir, 'wiki-users.json');
-  const SESSIONS_FILE = path.join(dataDir, 'wiki-sessions.json');
+  const LEGACY_USERS_FILE = path.join(dataDir, 'wiki-users.json');
+  const LEGACY_SESSIONS_FILE = path.join(dataDir, 'wiki-sessions.json');
   const key = cu.loadOrCreateKey(dataDir);
-  const usersLock = cu.createMutex();
-  const sessionsLock = cu.createMutex();
   const now = () => Date.now();
-
-  // ---------- Stan: uzytkownicy ----------
-  let usersBroken = false;
-  let state = { users: [] };
-  try {
-    const parsed = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-    if (!parsed || !Array.isArray(parsed.users)) throw new Error('zły format');
-    state = { users: parsed.users };
-  } catch (e) {
-    if (e.code !== 'ENOENT') {
-      // nie nadpisuj uszkodzonego pliku pustym stanem - zapis kont zablokowany do czasu naprawy
-      usersBroken = true;
-      console.error(`Wiki: nie można odczytać ${USERS_FILE} (${e.message}) - zapis kont wyłączony`);
-    }
-  }
-
-  const findById = (id) => state.users.find((u) => u.id === id) || null;
-  const findByName = (name) => {
-    const lower = String(name).toLowerCase();
-    return state.users.find((u) => u.usernameLower === lower) || null;
-  };
-
-  // Zmiana kont: na kopii stanu, zapis atomowy, dopiero potem podmiana (blad zapisu nie zostawia polowicznych zmian)
-  function mutateUsers(fn) {
-    return usersLock(async () => {
-      if (usersBroken) throw new Error('Plik kont wiki jest uszkodzony');
-      const draft = structuredClone(state);
-      const result = fn(draft);
-      await cu.writeFileAtomic(USERS_FILE, JSON.stringify(draft, null, 2));
-      state = draft;
-      return result;
-    });
-  }
-
-  // ---------- Stan: sesje ----------
-  const sessions = new Map(); // sha256(token) -> { userId, createdAt, refreshedAt }
   const sessionValid = (s, t) => s && t - s.refreshedAt < SESSION_IDLE_MS && t - s.createdAt < SESSION_MAX_MS;
+
+  // ---------- Baza ----------
+  // Blad otwarcia (zly klucz, uszkodzony plik) nie zatrzymuje serwera: trasy kont zwracaja 500, plik bazy nie jest ruszany.
+  // usersBroken: stary plik kont istnieje, ale jest nieczytelny - zapis kont zablokowany, zeby nie zgubic kont przy imporcie.
+  const rowUser = (row) => (row ? JSON.parse(row.data) : null);
+  const userParams = (u) => ({ id: u.id, lower: u.usernameLower, status: u.status, role: u.role === 'admin' ? 'admin' : null, data: JSON.stringify(u) });
+  let db = null;
+  let usersBroken = false;
+  let q = null; // przygotowane zapytania
   try {
-    const parsed = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-    const t = now();
-    for (const [h, s] of Object.entries((parsed && parsed.sessions) || {})) {
-      if (/^[0-9a-f]{64}$/.test(h) && s && typeof s.userId === 'string' && Number.isFinite(s.createdAt) && Number.isFinite(s.refreshedAt) && sessionValid(s, t)) {
-        sessions.set(h, { userId: s.userId, createdAt: s.createdAt, refreshedAt: s.refreshedAt });
-      }
-    }
+    db = openWikiDb(dataDir);
+    ensureSchema(db, 'auth', [
+      `CREATE TABLE wiki_users (
+         id TEXT PRIMARY KEY,
+         username_lower TEXT NOT NULL UNIQUE,
+         status TEXT NOT NULL,
+         role TEXT,
+         data TEXT NOT NULL
+       );
+       CREATE TABLE wiki_sessions (
+         token_hash TEXT PRIMARY KEY,
+         user_id TEXT NOT NULL REFERENCES wiki_users(id) ON DELETE CASCADE,
+         created_at INTEGER NOT NULL,
+         refreshed_at INTEGER NOT NULL
+       );
+       CREATE INDEX wiki_sessions_user ON wiki_sessions(user_id);`,
+    ]);
+    q = {
+      userById: db.prepare('SELECT data FROM wiki_users WHERE id = ?'),
+      userByName: db.prepare('SELECT data FROM wiki_users WHERE username_lower = ?'),
+      allUsers: db.prepare('SELECT data FROM wiki_users ORDER BY rowid'),
+      countUsers: db.prepare('SELECT count(*) AS n FROM wiki_users'),
+      countPending: db.prepare("SELECT count(*) AS n FROM wiki_users WHERE status = 'pending'"),
+      countAdmins: db.prepare("SELECT count(*) AS n FROM wiki_users WHERE role = 'admin' AND status = 'active' AND id <> ?"),
+      insertUser: db.prepare('INSERT INTO wiki_users(id, username_lower, status, role, data) VALUES(@id, @lower, @status, @role, @data)'),
+      updateUser: db.prepare('UPDATE wiki_users SET username_lower = @lower, status = @status, role = @role, data = @data WHERE id = @id'),
+      deleteUser: db.prepare('DELETE FROM wiki_users WHERE id = ?'),
+      session: db.prepare('SELECT user_id AS userId, created_at AS createdAt, refreshed_at AS refreshedAt FROM wiki_sessions WHERE token_hash = ?'),
+      insertSession: db.prepare('INSERT OR REPLACE INTO wiki_sessions(token_hash, user_id, created_at, refreshed_at) VALUES(?, ?, ?, ?)'),
+      touchSession: db.prepare('UPDATE wiki_sessions SET refreshed_at = ? WHERE token_hash = ?'),
+      deleteSession: db.prepare('DELETE FROM wiki_sessions WHERE token_hash = ?'),
+      // ponad limit: wypadaja najdawniej uzywane (rowid rozstrzyga remisy - kolejnosc logowan)
+      trimSessions: db.prepare(
+        'DELETE FROM wiki_sessions WHERE token_hash IN (SELECT token_hash FROM wiki_sessions WHERE user_id = ? ORDER BY refreshed_at DESC, rowid DESC LIMIT -1 OFFSET ?)'
+      ),
+      killSessions: db.prepare('DELETE FROM wiki_sessions WHERE user_id = ? AND token_hash <> ?'),
+      expireSessions: db.prepare('DELETE FROM wiki_sessions WHERE ? - refreshed_at >= ? OR ? - created_at >= ?'),
+    };
+    importLegacy();
   } catch (e) {
-    if (e.code !== 'ENOENT') console.error(`Wiki: nie można odczytać pliku sesji (${e.message}) - start bez sesji`);
+    console.error(`Wiki: baza kont niedostępna (${e.message}) - logowanie i zapis kont wyłączone`);
+    db = null;
+    q = null;
   }
 
-  let saveTimer = null;
-  function saveSessionsNow() {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    return sessionsLock(() => {
-      const obj = {};
-      for (const [h, s] of sessions) obj[h] = s;
-      return cu.writeFileAtomic(SESSIONS_FILE, JSON.stringify({ sessions: obj }));
-    });
-  }
-  // debounce dla mniej waznych zmian (odswiezenie sesji przesuwnej, sprzatanie)
-  function scheduleSessionsSave() {
-    if (saveTimer) return;
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      saveSessionsNow().catch((e) => console.error('Wiki: błąd zapisu sesji:', e.message));
-    }, 2000);
+  const DB_DOWN = 'Baza kont wiki jest niedostępna';
+  const ensureDb = () => {
+    if (!q) throw new Error(DB_DOWN);
+  };
+  const findById = (id) => (ensureDb(), rowUser(q.userById.get(String(id))));
+  const findByName = (name) => (ensureDb(), rowUser(q.userByName.get(String(name).toLowerCase())));
+  const listUsers = () => (ensureDb(), q.allUsers.all().map(rowUser));
+  const otherActiveAdmins = (id) => q.countAdmins.get(String(id)).n;
+  const saveUser = (u) => q.updateUser.run(userParams(u));
+
+  // Zmiana kont: fn wykonywane w jednej transakcji SQL (blad = wycofanie calosci; better-sqlite3 jest synchroniczne,
+  // wiec transakcje nie przeplataja sie). Zwraca Promise dla zgodnosci z wywolaniami.
+  async function mutateUsers(fn) {
+    ensureDb();
+    if (usersBroken) throw new Error('Plik kont wiki jest uszkodzony');
+    return db.transaction(fn)();
   }
 
   // Usuwa sesje uzytkownika (opcjonalnie poza jedna); zapis natychmiastowy
   async function killSessions(userId, exceptHash) {
-    let changed = false;
-    for (const [h, s] of sessions) {
-      if (s.userId === userId && h !== exceptHash) {
-        sessions.delete(h);
-        changed = true;
+    ensureDb();
+    q.killSessions.run(String(userId), exceptHash || '');
+  }
+
+  // ---------- Jednorazowy import starych plikow JSON ----------
+  // Tylko gdy tabela kont jest pusta. Hashe hasel, zaszyfrowane pola i ID kont przenoszone bez zmian (sesje dzialaja dalej).
+  // Pliki zmieniane na *.migrated-<czas> dopiero po zatwierdzeniu transakcji; nic nie jest kasowane.
+  function importLegacy() {
+    if (q.countUsers.get().n > 0) return;
+    const readLegacy = (file) => {
+      try {
+        return { data: JSON.parse(fs.readFileSync(file, 'utf8')) };
+      } catch (e) {
+        return e.code === 'ENOENT' ? null : { error: e };
+      }
+    };
+    const usersRaw = readLegacy(LEGACY_USERS_FILE);
+    const sessionsRaw = readLegacy(LEGACY_SESSIONS_FILE);
+    if (!usersRaw && !sessionsRaw) return;
+    if (usersRaw && (usersRaw.error || !usersRaw.data || !Array.isArray(usersRaw.data.users))) {
+      // nie importuj czesciowo i nie zakladaj nowych kont obok nieprzeniesionych - plik zostaje nietkniety
+      usersBroken = true;
+      console.error(`Wiki: nie można odczytać ${LEGACY_USERS_FILE} (${usersRaw.error ? usersRaw.error.message : 'zły format'}) - import i zapis kont wyłączone`);
+      return;
+    }
+    if (sessionsRaw && sessionsRaw.error) console.error(`Wiki: nie można odczytać pliku sesji (${sessionsRaw.error.message}) - sesje nie zostaną przeniesione`);
+
+    const imported = new Set();
+    let skipped = 0;
+    let sessionCount = 0;
+    db.transaction(() => {
+      for (const u of (usersRaw && usersRaw.data.users) || []) {
+        if (!u || typeof u.id !== 'string' || typeof u.username !== 'string' || typeof u.passwordHash !== 'string' || !STATUSES.includes(u.status)) {
+          skipped++;
+          continue;
+        }
+        const rec = { ...u, usernameLower: typeof u.usernameLower === 'string' ? u.usernameLower : u.username.toLowerCase() };
+        try {
+          q.insertUser.run(userParams(rec));
+          imported.add(rec.id);
+        } catch (e) {
+          if (!/UNIQUE|PRIMARY KEY/i.test(e.message)) throw e;
+          skipped++; // duplikat id/loginu - pierwszy wygrywa
+        }
+      }
+      const t = now();
+      const sess = (sessionsRaw && !sessionsRaw.error && sessionsRaw.data && sessionsRaw.data.sessions) || {};
+      for (const [h, s] of Object.entries(sess)) {
+        if (/^[0-9a-f]{64}$/.test(h) && s && imported.has(s.userId) && Number.isFinite(s.createdAt) && Number.isFinite(s.refreshedAt) && sessionValid(s, t)) {
+          q.insertSession.run(h, s.userId, s.createdAt, s.refreshedAt);
+          sessionCount++;
+        }
+      }
+      for (const id of imported) q.trimSessions.run(id, MAX_SESSIONS_PER_USER);
+    })();
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    for (const [file, raw] of [
+      [LEGACY_USERS_FILE, usersRaw],
+      [LEGACY_SESSIONS_FILE, sessionsRaw],
+    ]) {
+      if (!raw || raw.error) continue;
+      try {
+        fs.renameSync(file, `${file}.migrated-${stamp}`);
+      } catch (e) {
+        console.error(`Wiki: nie można zmienić nazwy ${file} (${e.message}) - dane są już w bazie`);
       }
     }
-    if (changed) await saveSessionsNow();
+    console.log(`Wiki: zaimportowano ${imported.size} kont i ${sessionCount} sesji do bazy${skipped ? ` (pominięto ${skipped} niepoprawnych)` : ''}`);
   }
 
   const isSecure = (req) => req.secure || process.env.NODE_ENV === 'production' || process.env.WIKI_COOKIE_SECURE === '1';
@@ -176,15 +242,18 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     res.clearCookie(COOKIE, { httpOnly: true, sameSite: 'lax', secure: isSecure(req), path: '/' });
   }
 
-  async function createSession(req, res, user) {
+  async function createSession(req, res, user, prevHash) {
     const token = cu.newToken();
     const t = now();
     const session = { userId: user.id, createdAt: t, refreshedAt: t };
-    sessions.set(cu.hashToken(token), session);
-    // maks. 10 sesji na konto: wypadaja najdawniej uzywane
-    const own = [...sessions].filter(([, s]) => s.userId === user.id).sort((a, b) => a[1].refreshedAt - b[1].refreshedAt);
-    while (own.length > MAX_SESSIONS_PER_USER) sessions.delete(own.shift()[0]);
-    await saveSessionsNow();
+    ensureDb();
+    // prevHash: stara sesja z tej przegladarki (przy ponownym logowaniu) nie jest juz potrzebna
+    db.transaction(() => {
+      if (prevHash) q.deleteSession.run(prevHash);
+      q.insertSession.run(cu.hashToken(token), user.id, t, t);
+      // maks. 10 sesji na konto: wypadaja najdawniej uzywane
+      q.trimSessions.run(user.id, MAX_SESSIONS_PER_USER);
+    })();
     setSessionCookie(req, res, token, session);
   }
 
@@ -192,30 +261,35 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
   function readSession(req) {
     const token = parseCookies(req.headers.cookie)[COOKIE];
     if (!token || !TOKEN_RE.test(token)) return null;
+    ensureDb();
     const hash = cu.hashToken(token);
-    const session = sessions.get(hash);
+    const session = q.session.get(hash);
     if (!session) return null;
     const user = findById(session.userId);
     if (!sessionValid(session, now()) || !user || user.status !== 'active') {
-      sessions.delete(hash);
-      scheduleSessionsSave();
+      q.deleteSession.run(hash);
       return null;
     }
     return { token, hash, session, user };
   }
 
-  // Przedluzenie sesji przesuwnej (najwyzej raz na 12 h)
+  // Przedluzenie sesji przesuwnej (najwyzej raz na 12 h - nie piszemy do bazy przy kazdym zadaniu)
   function touch(req, res, s) {
     const t = now();
     if (t - s.session.refreshedAt > REFRESH_AFTER_MS) {
       s.session.refreshedAt = t;
-      scheduleSessionsSave();
+      q.touchSession.run(t, s.hash);
       setSessionCookie(req, res, s.token, s.session);
     }
   }
 
   function requireUser(req, res, next) {
-    const s = readSession(req);
+    let s;
+    try {
+      s = readSession(req);
+    } catch (e) {
+      return fail500(res, e, 'session');
+    }
     if (!s) {
       if (req.headers.cookie && req.headers.cookie.includes(`${COOKIE}=`)) clearSessionCookie(req, res);
       return res.status(401).json(ERR_AUTH);
@@ -300,14 +374,11 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
   // Okresowe sprzatanie wygaslych sesji i starych licznikow
   const cleanup = setInterval(() => {
     const t = now();
-    let changed = false;
-    for (const [h, s] of sessions) {
-      if (!sessionValid(s, t)) {
-        sessions.delete(h);
-        changed = true;
-      }
+    try {
+      if (q) q.expireSessions.run(t, SESSION_IDLE_MS, t, SESSION_MAX_MS);
+    } catch (e) {
+      console.error('Wiki: błąd sprzątania sesji:', e.message);
     }
-    if (changed) scheduleSessionsSave();
     for (const [k] of ipFails) if (!recentOf(ipFails, k, IP_WINDOW_MS).length) ipFails.delete(k);
     for (const [k] of regAttempts) if (!recentOf(regAttempts, k, REG_WINDOW_MS).length) regAttempts.delete(k);
     for (const [k, f] of userFails) if (t - f.last > USER_FAIL_RESET_MS) userFails.delete(k);
@@ -339,22 +410,30 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
 
       regAttempts.set(ip, [...recent, now()]);
       const passwordHash = await cu.hashPassword(b.password);
-      const outcome = await mutateUsers((draft) => {
+      const outcome = await mutateUsers(() => {
         const lower = username.toLowerCase();
-        if (draft.users.some((u) => u.usernameLower === lower)) return 'taken';
-        if (draft.users.filter((u) => u.status === 'pending').length >= MAX_PENDING) return 'full';
-        draft.users.push({
-          id: crypto.randomUUID(),
-          username,
-          usernameLower: lower,
-          displayName: dn.value,
-          passwordHash,
-          status: 'pending',
-          noteEnc: note ? cu.encrypt(note, key) : '',
-          createdAt: new Date().toISOString(),
-          approvedAt: null,
-          lastLoginAt: null,
-        });
+        if (q.userByName.get(lower)) return 'taken';
+        if (q.countPending.get().n >= MAX_PENDING) return 'full';
+        try {
+          q.insertUser.run(
+            userParams({
+              id: crypto.randomUUID(),
+              username,
+              usernameLower: lower,
+              displayName: dn.value,
+              passwordHash,
+              status: 'pending',
+              noteEnc: note ? cu.encrypt(note, key) : '',
+              createdAt: new Date().toISOString(),
+              approvedAt: null,
+              lastLoginAt: null,
+            })
+          );
+        } catch (e) {
+          // UNIQUE(username_lower) - ostatnia linia obrony przed duplikatem
+          if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') return 'taken';
+          throw e;
+        }
         return 'ok';
       });
       if (outcome === 'taken') return res.status(409).json({ error: 'Ta nazwa użytkownika jest już zajęta' });
@@ -392,19 +471,19 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
       // przehashowanie przy zmianie parametrow scrypt
       const newHash = cu.needsRehash(user.passwordHash) ? await cu.hashPassword(b.password) : null;
       const oldHash = user.passwordHash;
-      await mutateUsers((draft) => {
-        const u = draft.users.find((x) => x.id === user.id);
+      await mutateUsers(() => {
+        const u = findById(user.id);
         if (!u) return;
         u.lastLoginAt = new Date().toISOString();
         if (newHash && u.passwordHash === oldHash) u.passwordHash = newHash;
+        saveUser(u);
       });
       const fresh = findById(user.id);
       if (!fresh || fresh.status !== 'active') return res.status(401).json(ERR_BAD_LOGIN);
 
       // stara sesja z tej przegladarki (jesli byla) nie jest juz potrzebna
       const prevToken = parseCookies(req.headers.cookie)[COOKIE];
-      if (prevToken && TOKEN_RE.test(prevToken)) sessions.delete(cu.hashToken(prevToken));
-      await createSession(req, res, fresh);
+      await createSession(req, res, fresh, prevToken && TOKEN_RE.test(prevToken) ? cu.hashToken(prevToken) : null);
       res.json({ user: publicUser(fresh) });
     } catch (e) {
       fail500(res, e, 'login');
@@ -414,7 +493,10 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
   app.post('/api/wiki/auth/logout', async (req, res) => {
     try {
       const token = parseCookies(req.headers.cookie)[COOKIE];
-      if (token && TOKEN_RE.test(token) && sessions.delete(cu.hashToken(token))) await saveSessionsNow();
+      if (token && TOKEN_RE.test(token)) {
+        ensureDb();
+        q.deleteSession.run(cu.hashToken(token));
+      }
       clearSessionCookie(req, res);
       res.json({ ok: true });
     } catch (e) {
@@ -455,11 +537,12 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
       }
       userFails.delete(user.usernameLower);
       const passwordHash = await cu.hashPassword(b.newPassword);
-      await mutateUsers((draft) => {
-        const u = draft.users.find((x) => x.id === user.id);
+      await mutateUsers(() => {
+        const u = findById(user.id);
         if (u) {
           u.passwordHash = passwordHash;
           u.passwordChangedAt = new Date().toISOString();
+          saveUser(u);
         }
       });
       await killSessions(user.id, req.wikiSessionHash);
@@ -476,9 +559,12 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
       const user = findById(req.wikiUser.id);
       const dn = parseDisplayName(b.displayName, user.username);
       if (dn.error) return res.status(400).json({ error: dn.error });
-      await mutateUsers((draft) => {
-        const u = draft.users.find((x) => x.id === user.id);
-        if (u) u.displayName = dn.value;
+      await mutateUsers(() => {
+        const u = findById(user.id);
+        if (u) {
+          u.displayName = dn.value;
+          saveUser(u);
+        }
       });
       res.json({ user: publicUser(findById(user.id)) });
     } catch (e) {
@@ -504,28 +590,31 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
   });
 
   app.get('/api/wiki/admin/users', requireAdmin, (req, res) => {
-    const users = state.users
-      .slice()
-      .sort((a, b) => (a.status === 'pending') - (b.status === 'pending') || String(a.createdAt).localeCompare(String(b.createdAt)))
-      .reverse()
-      .map(adminView);
-    res.json({ users });
+    try {
+      const users = listUsers()
+        .sort((a, b) => (a.status === 'pending') - (b.status === 'pending') || String(a.createdAt).localeCompare(String(b.createdAt)))
+        .reverse()
+        .map(adminView);
+      res.json({ users });
+    } catch (e) {
+      fail500(res, e, 'admin users');
+    }
   });
 
   // przy wylaczonym hasle panelu ostatni aktywny admin nie moze zostac zablokowany/odrzucony/odsuniety
-  const lastAdminGuard = (u, draft) =>
-    isPasswordLoginDisabled() && u.role === 'admin' && u.status === 'active' && !draft.users.some((x) => x.id !== u.id && x.role === 'admin' && x.status === 'active');
+  // (wywolywane wewnatrz transakcji mutateUsers - licznik spojny z zapisem)
+  const lastAdminGuard = (u) => isPasswordLoginDisabled() && u.role === 'admin' && u.status === 'active' && otherActiveAdmins(u.id) === 0;
   const ACTIONS = {
     approve: (u) => {
       u.status = 'active';
       u.approvedAt = new Date().toISOString();
     },
-    reject: (u, draft) => {
-      if (lastAdminGuard(u, draft)) return 'last';
+    reject: (u) => {
+      if (lastAdminGuard(u)) return 'last';
       u.status = 'rejected';
     },
-    disable: (u, draft) => {
-      if (lastAdminGuard(u, draft)) return 'last';
+    disable: (u) => {
+      if (lastAdminGuard(u)) return 'last';
       u.status = 'disabled';
     },
     enable: (u) => {
@@ -538,9 +627,8 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
       u.role = 'admin';
       return true;
     },
-    'revoke-admin': (u, draft) => {
-      const others = draft.users.filter((x) => x.id !== u.id && x.role === 'admin' && x.status === 'active').length;
-      if (isPasswordLoginDisabled() && others === 0) return 'last';
+    'revoke-admin': (u) => {
+      if (isPasswordLoginDisabled() && otherActiveAdmins(u.id) === 0) return 'last';
       delete u.role;
       return true;
     },
@@ -552,12 +640,13 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     try {
       if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) return res.status(404).json({ error: 'Nieznana operacja' });
       let refused = null;
-      const found = await mutateUsers((draft) => {
-        const u = draft.users.find((x) => x.id === id);
+      const found = await mutateUsers(() => {
+        const u = findById(id);
         if (!u) return false;
-        const r = ACTIONS[action](u, draft);
+        const r = ACTIONS[action](u);
         if (r === false) refused = 'Tylko aktywne konto może zostać administratorem';
         if (r === 'last') refused = 'To ostatni administrator, a logowanie hasłem do panelu jest wyłączone – nie można go zablokować ani odebrać mu roli';
+        if (!refused) saveUser(u);
         return !refused;
       });
       if (refused) return res.status(409).json({ error: refused });
@@ -579,11 +668,12 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
       const pwErr = passwordProblem(bodyOf(req).password, user.username);
       if (pwErr) return res.status(400).json({ error: pwErr });
       const passwordHash = await cu.hashPassword(bodyOf(req).password);
-      const found = await mutateUsers((draft) => {
-        const u = draft.users.find((x) => x.id === user.id);
+      const found = await mutateUsers(() => {
+        const u = findById(user.id);
         if (!u) return false;
         u.passwordHash = passwordHash;
         u.passwordChangedAt = new Date().toISOString();
+        saveUser(u);
         return true;
       });
       if (!found) return res.status(404).json({ error: 'Nie znaleziono konta' });
@@ -598,39 +688,54 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
   // Usuniecie konta i jego sesji (tresci wiki zostaja, autorstwo zapisane tekstem)
   app.delete('/api/wiki/admin/users/:id', requireAdmin, async (req, res) => {
     try {
-      const found = await mutateUsers((draft) => {
-        const i = draft.users.findIndex((x) => x.id === req.params.id);
-        if (i < 0) return false;
-        draft.users.splice(i, 1);
-        return true;
+      // sesje konta znikaja razem z nim (ON DELETE CASCADE; jawne usuniecie na wypadek wylaczonych kluczy obcych)
+      const found = await mutateUsers(() => {
+        q.killSessions.run(String(req.params.id), '');
+        return q.deleteUser.run(String(req.params.id)).changes > 0;
       });
       if (!found) return res.status(404).json({ error: 'Nie znaleziono konta' });
-      await killSessions(req.params.id);
       res.json({ ok: true });
     } catch (e) {
       fail500(res, e, 'admin delete');
     }
   });
 
-  // flush/close: dla testow i ewentualnego zamykania procesu
-  async function flush() {
-    await saveSessionsNow();
-  }
+  // flush/close: zgodnosc z testami. Zapisy ida od razu do bazy, wiec flush nic nie robi; close zatrzymuje timery,
+  // ale NIE zamyka bazy (wspolnej ze store) - to robi shutdown().
+  async function flush() {}
   function close() {
     clearInterval(cleanup);
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
+  }
+  // Zamkniecie procesu (SIGINT/SIGTERM w server.js): wywolac raz, po zakonczeniu pracy store. Idempotentne.
+  let isShutDown = false;
+  function shutdown() {
+    close();
+    if (isShutDown) return;
+    isShutDown = true;
+    q = null;
+    db = null;
+    closeWikiDb(dataDir);
   }
 
   // ---------- Administrator panelu przez konto ----------
-  const countActiveAdmins = () => state.users.filter((u) => u.role === 'admin' && u.status === 'active').length;
+  const countActiveAdmins = () => {
+    try {
+      return q ? otherActiveAdmins('') : 0;
+    } catch (e) {
+      console.error('Wiki: błąd odczytu kont administratorów:', e.message);
+      return 0;
+    }
+  };
 
   // Synchroniczne sprawdzenie sesji administratora (do isAdminRequest). Dla zapisow (nie GET) wymaga zgodnego Origin
-  // (ochrona CSRF dla zwyklych tras panelu, ktore nie maja naglowka X-Wiki-Client).
+  // (ochrona CSRF dla zwyklych tras panelu, ktore nie maja naglowka X-Wiki-Client). Blad bazy = brak uprawnien.
   function adminFromSession(req) {
-    const s = readSession(req);
+    let s = null;
+    try {
+      s = readSession(req);
+    } catch (e) {
+      return null;
+    }
     if (!s || s.user.role !== 'admin') return null;
     if (!SAFE_METHODS.has(req.method)) {
       if (req.get('sec-fetch-site') === 'cross-site') return null;
@@ -651,7 +756,7 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     return publicUser(s.user);
   }
 
-  return { requireUser, publicUser, csrfGuard, flush, close, adminFromSession, countActiveAdmins };
+  return { requireUser, publicUser, csrfGuard, flush, close, shutdown, adminFromSession, countActiveAdmins };
 };
 
 module.exports.passwordProblem = passwordProblem;

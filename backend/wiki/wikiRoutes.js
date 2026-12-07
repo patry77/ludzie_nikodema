@@ -1,17 +1,11 @@
 'use strict';
-// Trasy wiki pod /api/wiki (strony, historia, wyszukiwanie, media). Kazda trasa wymaga zalogowania (requireUser z auth.js).
+// Trasy wiki pod /api/wiki (strony, historia, wyszukiwanie, media - obrazy jako BLOB w bazie wiki). Kazda trasa wymaga zalogowania (requireUser z auth.js).
 // Ochrone CSRF i naglowki no-store/nosniff zapewnia middleware z auth.js zamontowany wczesniej na /api/wiki.
 
 const express = require('express');
-const fs = require('fs');
-const fsp = require('fs/promises');
-const path = require('path');
-const crypto = require('crypto');
-const { createStore, WikiError } = require('./store');
+const { createStore, WikiError, MEDIA_NAME_RE: MEDIA_RE, MEDIA_MIME: MIME } = require('./store');
 
 const WINDOW_MS = 10 * 60 * 1000;
-const MEDIA_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif)$/;
-const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 const MEDIA_MAX = 10 * 1024 * 1024;
 
 // Rozpoznanie typu obrazu po zawartosci (nie ufamy Content-Type ani nazwie). SVG celowo nieobslugiwane.
@@ -69,7 +63,6 @@ const bodyObj = (req) => {
 module.exports = function registerWikiRoutes({ app, requireUser, dataDir, options = {} }) {
   if (typeof requireUser !== 'function') throw new Error('registerWikiRoutes: brak requireUser');
   const store = createStore({ dataDir, revisionCap: options.revisionCap });
-  const MEDIA_DIR = path.join(dataDir, 'wiki-media');
   const writeLimit = makeLimiter(options.writeLimit || 120);
   const uploadLimit = makeLimiter(options.uploadLimit || 30);
   const router = express.Router();
@@ -193,34 +186,24 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
     }
     const ext = sniffImage(req.body);
     if (!ext) throw new WikiError(415, 'bad-type', 'Nieobsługiwany format. Dozwolone: JPG, PNG, WebP, GIF');
-    const name = `${crypto.randomUUID()}.${ext}`;
-    await fsp.mkdir(MEDIA_DIR, { recursive: true });
-    await fsp.writeFile(path.join(MEDIA_DIR, name), req.body, { flag: 'wx' });
+    const name = await store.addMedia(ext, req.body, req.wikiUser);
     res.status(201).json({ url: `/api/wiki/media/${name}` });
   }));
 
   router.get('/media/:file', requireUser, wrap(async (req, res) => {
     const m = MEDIA_RE.exec(req.params.file);
     if (!m) throw new WikiError(404, 'missing', 'Nie ma takiego pliku');
-    const file = path.join(MEDIA_DIR, m[0]);
-    let st;
-    try {
-      st = await fsp.stat(file);
-    } catch (e) {
-      throw new WikiError(404, 'missing', 'Nie ma takiego pliku');
-    }
-    if (!st.isFile()) throw new WikiError(404, 'missing', 'Nie ma takiego pliku');
+    const media = await store.getMedia(m[0]);
+    if (!media) throw new WikiError(404, 'missing', 'Nie ma takiego pliku');
     res.set({
       'Content-Type': MIME[m[1]],
-      'Content-Length': String(st.size),
+      'Content-Length': String(media.data.length),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=86400',
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'Content-Disposition': 'inline',
     });
-    const stream = fs.createReadStream(file);
-    stream.on('error', () => { if (!res.headersSent) res.status(500).end(); else res.destroy(); });
-    stream.pipe(res);
+    res.end(media.data);
   }));
 
   app.use('/api/wiki', router);

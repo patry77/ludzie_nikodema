@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const express = require('express');
 const cu = require('../cryptoUtil');
 const registerWikiAuth = require('../auth');
+const { openWikiDb } = require('../db');
 
 const ADMIN = 'test-admin-pass';
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-auth-test-'));
@@ -23,11 +24,12 @@ let ipCounter = 1;
 const freshIp = () => `10.0.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
 
 // Serwer testowy jak w server.js: trust proxy, json, auth + przykladowa trasa chroniona
-async function startServer(dataDir) {
+async function startServer(dataDir, opts = {}) {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json());
-  const auth = registerWikiAuth({ app, isAdminRequest: (req) => req.headers['x-admin-password'] === ADMIN, dataDir });
+  const auth = registerWikiAuth({ app, isAdminRequest: (req) => req.headers['x-admin-password'] === ADMIN, dataDir, isPasswordLoginDisabled: opts.isPasswordLoginDisabled });
+  app.get('/api/wiki/admin-check', (req, res) => res.json({ admin: auth.adminFromSession(req), count: auth.countActiveAdmins() }));
   app.get('/api/wiki/ping', auth.requireUser, (req, res) => res.json({ user: req.wikiUser }));
   app.post('/api/wiki/ping', auth.requireUser, (req, res) => res.json({ ok: true }));
   const server = await new Promise((resolve) => {
@@ -41,6 +43,7 @@ async function startServer(dataDir) {
       auth.close();
       await auth.flush();
       await new Promise((r) => server.close(r));
+      auth.shutdown(); // zamyka wspolna baze (jak server.js przy SIGTERM)
     },
   };
 }
@@ -79,6 +82,11 @@ const admin = (srv) => {
   a.req = (m, u, b, h = {}) => orig(m, u, b, { 'x-admin-password': ADMIN, ...h });
   return a;
 };
+
+// Podglad bazy (to samo polaczenie, ktorego uzywa dzialajacy serwer)
+const dbUsers = (dir) => openWikiDb(dir).prepare('SELECT data FROM wiki_users ORDER BY rowid').all().map((r) => JSON.parse(r.data));
+const dbSessions = (dir) => openWikiDb(dir).prepare('SELECT token_hash AS hash, user_id AS userId, created_at AS createdAt, refreshed_at AS refreshedAt FROM wiki_sessions').all();
+const sha256File = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
 let userSeq = 0;
 async function makeActiveUser(srv, opts = {}) {
@@ -216,7 +224,7 @@ test('rejestracja: walidacja loginu, hasla, nazwy, notatki', async () => {
   }
 });
 
-test('rejestracja -> pending; duplikat bez wzgledu na wielkosc liter = 409; notatka zaszyfrowana w pliku', async () => {
+test('rejestracja -> pending; duplikat bez wzgledu na wielkosc liter = 409; notatka zaszyfrowana w bazie', async () => {
   const c = client(srv);
   const r = await c.req('POST', '/api/wiki/auth/register', { username: 'Kasia.N', password: 'Kasia-ma-kota-7', displayName: '  Kasia  ', note: 'Jestem siostrą Nikodema TAJNE123' });
   assert.strictEqual(r.status, 201);
@@ -224,10 +232,16 @@ test('rejestracja -> pending; duplikat bez wzgledu na wielkosc liter = 409; nota
   assert.strictEqual(r.setCookie, null, 'rejestracja nie loguje');
   const dup = await client(srv).req('POST', '/api/wiki/auth/register', { username: 'kasia.n', password: 'Inne-haslo-123' });
   assert.strictEqual(dup.status, 409);
-  const raw = fs.readFileSync(path.join(dataDir, 'wiki-users.json'), 'utf8');
-  assert.ok(!raw.includes('TAJNE123'), 'notatka nie moze byc jawnie w pliku');
-  assert.ok(!raw.includes('Kasia-ma-kota-7'), 'haslo nie moze byc w pliku');
-  const u = JSON.parse(raw).users.find((x) => x.username === 'Kasia.N');
+  const users = dbUsers(dataDir);
+  const raw = JSON.stringify(users);
+  assert.ok(!raw.includes('TAJNE123'), 'notatka nie moze byc jawnie w rekordzie');
+  assert.ok(!raw.includes('Kasia-ma-kota-7'), 'haslo nie moze byc w bazie');
+  assert.ok(!fs.existsSync(path.join(dataDir, 'wiki-users.json')), 'brak plikow JSON kont');
+  // plik bazy zaszyfrowany (SQLCipher): bez naglowka SQLite i bez jawnych danych
+  const file = fs.readFileSync(path.join(dataDir, 'wiki.db'));
+  assert.notStrictEqual(file.subarray(0, 16).toString('latin1'), 'SQLite format 3\u0000');
+  assert.ok(!file.includes('Kasia.N') && !file.includes('kasia.n'), 'login nie moze byc jawnie w pliku bazy');
+  const u = users.find((x) => x.username === 'Kasia.N');
   assert.strictEqual(u.status, 'pending');
   assert.strictEqual(u.displayName, 'Kasia');
   assert.match(u.passwordHash, /^scrypt\$/);
@@ -327,10 +341,10 @@ test('logowanie po akceptacji: ciasteczko HttpOnly/SameSite=Lax/Path=/ 30 dni, S
   assert.strictEqual(r.status, 200);
   assert.strictEqual(r.body.user.displayName, 'Kasia');
   assert.strictEqual(r.setCookie, null, '/me nie tworzy nowej sesji ani nie odswieza swiezej');
-  const sessRaw = fs.readFileSync(path.join(dataDir, 'wiki-sessions.json'), 'utf8');
+  const sessRaw = JSON.stringify(dbSessions(dataDir));
   assert.ok(!sessRaw.includes(c.cookie), 'surowy token nie moze byc zapisany');
   assert.ok(sessRaw.includes(cu.hashToken(c.cookie)));
-  const users = JSON.parse(fs.readFileSync(path.join(dataDir, 'wiki-users.json'), 'utf8')).users;
+  const users = dbUsers(dataDir);
   assert.ok(users.find((u) => u.username === 'Kasia.N').lastLoginAt);
   const sec = client(srv);
   r = await sec.req('POST', '/api/wiki/auth/login', { username: 'kasia.n', password: 'Kasia-ma-kota-7' }, { 'x-forwarded-proto': 'https' });
@@ -562,8 +576,7 @@ test('admin: disable/reject kasuja sesje i blokuja logowanie, enable przywraca, 
   assert.strictEqual((await c2.req('GET', '/api/wiki/auth/me')).status, 401);
   assert.strictEqual((await client(srv).req('POST', '/api/wiki/auth/login', { username: u.username, password: 'Reset-przez-admina-1' })).status, 401);
   assert.strictEqual((await a.req('DELETE', `/api/wiki/admin/users/${u.id}`)).status, 404);
-  const sessRaw = JSON.parse(fs.readFileSync(path.join(dataDir, 'wiki-sessions.json'), 'utf8'));
-  assert.ok(!Object.values(sessRaw.sessions).some((s) => s.userId === u.id), 'sesje usunietego konta skasowane z pliku');
+  assert.ok(!dbSessions(dataDir).some((s) => s.userId === u.id), 'sesje usunietego konta skasowane z bazy');
   // login wolny ponownie
   r = await client(srv).req('POST', '/api/wiki/auth/register', { username: u.username, password: 'Dlugie-haslo-99' });
   assert.strictEqual(r.status, 201);
@@ -576,18 +589,50 @@ test('trasa chroniona requireUser: POST wymaga sesji i naglowka', async () => {
   assert.strictEqual((await client(srv).req('POST', '/api/wiki/ping', {})).status, 401);
 });
 
-test('rownolegle rejestracje tego samego loginu: tylko jedna wygrywa, plik spojny', async () => {
+test('rownolegle rejestracje tego samego loginu: tylko jedna wygrywa, baza spojna', async () => {
   const results = await Promise.all(
-    Array.from({ length: 4 }, (_, i) => client(srv).req('POST', '/api/wiki/auth/register', { username: 'race_user', password: `Wyscig-haslo-${i}0` }))
+    Array.from({ length: 4 }, (_, i) => client(srv).req('POST', '/api/wiki/auth/register', { username: i % 2 ? 'RACE_user' : 'race_user', password: `Wyscig-haslo-${i}0` }))
   );
   const codes = results.map((r) => r.status).sort();
   assert.deepStrictEqual(codes, [201, 409, 409, 409]);
-  const users = JSON.parse(fs.readFileSync(path.join(dataDir, 'wiki-users.json'), 'utf8')).users;
+  const users = dbUsers(dataDir);
   assert.strictEqual(users.filter((u) => u.usernameLower === 'race_user').length, 1);
   assert.ok(!fs.readdirSync(dataDir).some((f) => f.endsWith('.tmp')), 'brak plikow tymczasowych');
 });
 
-test('uszkodzony plik kont nie zostaje nadpisany', async () => {
+test('rola admin: make-admin tylko dla aktywnych, adminFromSession, countActiveAdmins, ochrona ostatniego admina', async () => {
+  let pwDisabled = false;
+  const dir = fs.mkdtempSync(path.join(tmpRoot, 'admins-'));
+  const s = await startServer(dir, { isPasswordLoginDisabled: () => pwDisabled });
+  try {
+    const a = admin(s);
+    const u = await makeActiveUser(s);
+    await client(s).req('POST', '/api/wiki/auth/register', { username: 'pending_adm', password: 'Dlugie-haslo-99' });
+    const pending = (await a.req('GET', '/api/wiki/admin/users')).body.users.find((x) => x.username === 'pending_adm');
+    let r = await a.req('POST', `/api/wiki/admin/users/${pending.id}/make-admin`);
+    assert.strictEqual(r.status, 409);
+    assert.strictEqual((await u.c.req('GET', '/api/wiki/admin-check')).body.admin, null);
+    r = await a.req('POST', `/api/wiki/admin/users/${u.id}/make-admin`);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.user.role, 'admin');
+    r = await u.c.req('GET', '/api/wiki/admin-check');
+    assert.strictEqual(r.body.admin.role, 'admin');
+    assert.strictEqual(r.body.count, 1);
+    pwDisabled = true;
+    assert.strictEqual((await a.req('POST', `/api/wiki/admin/users/${u.id}/revoke-admin`)).status, 409);
+    assert.strictEqual((await a.req('POST', `/api/wiki/admin/users/${u.id}/disable`)).status, 409);
+    assert.strictEqual((await a.req('POST', `/api/wiki/admin/users/${u.id}/reject`)).status, 409);
+    pwDisabled = false;
+    r = await a.req('POST', `/api/wiki/admin/users/${u.id}/revoke-admin`);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.user.role, 'user');
+    assert.strictEqual((await u.c.req('GET', '/api/wiki/admin-check')).body.count, 0);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('uszkodzony stary plik kont nie zostaje nadpisany ani przemianowany (import i zapis kont wylaczone)', async () => {
   const dir = fs.mkdtempSync(path.join(tmpRoot, 'broken-'));
   fs.writeFileSync(path.join(dir, 'wiki-users.json'), '{ to nie jest json');
   const origErr = console.error;
@@ -598,8 +643,133 @@ test('uszkodzony plik kont nie zostaje nadpisany', async () => {
     const r = await client(s).req('POST', '/api/wiki/auth/register', { username: 'po_awarii', password: 'Dlugie-haslo-99' });
     assert.strictEqual(r.status, 500);
     assert.strictEqual(fs.readFileSync(path.join(dir, 'wiki-users.json'), 'utf8'), '{ to nie jest json');
+    assert.ok(!fs.readdirSync(dir).some((f) => f.includes('.migrated-')));
   } finally {
     console.error = origErr;
+    if (s) await s.stop();
+  }
+});
+
+test('zly klucz: baza sie nie otwiera, plik nienaruszony, trasy kont 500, poprawny klucz dalej dziala', async () => {
+  const dir = fs.mkdtempSync(path.join(tmpRoot, 'wrongkey-'));
+  let s = await startServer(dir);
+  const u = await makeActiveUser(s, { username: 'klucz_user' });
+  await s.stop();
+  const dbFile = path.join(dir, 'wiki.db');
+  const before = sha256File(dbFile);
+  assert.notStrictEqual(fs.readFileSync(dbFile).subarray(0, 16).toString('latin1'), 'SQLite format 3\u0000');
+  const origErr = console.error;
+  console.error = () => {};
+  process.env.WIKI_DATA_KEY = crypto.randomBytes(32).toString('hex');
+  try {
+    assert.throws(() => openWikiDb(dir), /Nie można otworzyć zaszyfrowanej bazy/);
+    s = await startServer(dir);
+    let r = await client(s).req('POST', '/api/wiki/auth/register', { username: 'zly_klucz', password: 'Dlugie-haslo-99' });
+    assert.strictEqual(r.status, 500);
+    r = await client(s).req('POST', '/api/wiki/auth/login', { username: u.username, password: u.password });
+    assert.strictEqual(r.status, 500);
+    r = await client(s).req('GET', '/api/wiki/auth/me', undefined, { cookie: `wiki_session=${u.c.cookie}` });
+    assert.strictEqual(r.status, 500);
+    assert.strictEqual((await admin(s).req('GET', '/api/wiki/admin/users')).status, 500);
+    assert.strictEqual(s.auth.countActiveAdmins(), 0);
+    await s.stop();
+    s = null;
+    assert.strictEqual(sha256File(dbFile), before, 'plik bazy nie moze zostac zmieniony');
+  } finally {
+    delete process.env.WIKI_DATA_KEY;
+    console.error = origErr;
+    if (s) await s.stop();
+  }
+  // z wlasciwym kluczem wszystko na miejscu (konto i sesja)
+  s = await startServer(dir);
+  try {
+    const r = await client(s).req('GET', '/api/wiki/auth/me', undefined, { cookie: `wiki_session=${u.c.cookie}` });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.user.username, 'klucz_user');
+  } finally {
+    await s.stop();
+  }
+});
+
+test('import starych plikow wiki-users.json / wiki-sessions.json: hasla, notatki, ID, role i wazne sesje przeniesione; pliki *.migrated-*', async () => {
+  const dir = fs.mkdtempSync(path.join(tmpRoot, 'legacy-'));
+  const key = cu.loadOrCreateKey(dir);
+  const t = Date.now();
+  const iso = new Date(t - 40 * 86400 * 1000).toISOString();
+  const mk = async (id, username, password, extra = {}) => ({
+    id,
+    username,
+    usernameLower: username.toLowerCase(),
+    displayName: username,
+    passwordHash: await cu.hashPassword(password),
+    status: 'active',
+    noteEnc: '',
+    createdAt: iso,
+    approvedAt: iso,
+    lastLoginAt: null,
+    ...extra,
+  });
+  const users = [
+    await mk('11111111-1111-4111-8111-111111111111', 'Stary.Admin', 'Stare-haslo-admina-1', { role: 'admin', noteEnc: cu.encrypt('notatka TAJNA-LEGACY', key) }),
+    await mk('22222222-2222-4222-8222-222222222222', 'stary_user', 'Stare-haslo-usera-1'),
+    await mk('33333333-3333-4333-8333-333333333333', 'czekajacy', 'Stare-haslo-czeka-1', { status: 'pending', approvedAt: null }),
+    { id: 'zly-rekord' }, // pominiety
+  ];
+  const tokAdmin = cu.newToken();
+  const tokUser = cu.newToken();
+  const tokExpired = cu.newToken();
+  const tokOrphan = cu.newToken();
+  const sessions = {
+    [cu.hashToken(tokAdmin)]: { userId: users[0].id, createdAt: t - 5 * 86400 * 1000, refreshedAt: t - 86400 * 1000 },
+    [cu.hashToken(tokUser)]: { userId: users[1].id, createdAt: t - 3600 * 1000, refreshedAt: t - 3600 * 1000 },
+    [cu.hashToken(tokExpired)]: { userId: users[1].id, createdAt: t - 60 * 86400 * 1000, refreshedAt: t - 31 * 86400 * 1000 },
+    [cu.hashToken(tokOrphan)]: { userId: 'nie-istnieje', createdAt: t, refreshedAt: t },
+  };
+  fs.writeFileSync(path.join(dir, 'wiki-users.json'), JSON.stringify({ users }, null, 2));
+  fs.writeFileSync(path.join(dir, 'wiki-sessions.json'), JSON.stringify({ sessions }));
+  const origLog = console.log;
+  console.log = () => {};
+  let s;
+  try {
+    s = await startServer(dir);
+  } finally {
+    console.log = origLog;
+  }
+  try {
+    const files = fs.readdirSync(dir);
+    assert.ok(!files.includes('wiki-users.json') && !files.includes('wiki-sessions.json'), 'stare pliki przemianowane');
+    assert.ok(files.some((f) => /^wiki-users\.json\.migrated-/.test(f)));
+    assert.ok(files.some((f) => /^wiki-sessions\.json\.migrated-/.test(f)));
+    // stara sesja dziala bez ponownego logowania
+    let r = await client(s).req('GET', '/api/wiki/auth/me', undefined, { cookie: `wiki_session=${tokUser}` });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.user.id, users[1].id);
+    r = await client(s).req('GET', '/api/wiki/admin-check', undefined, { cookie: `wiki_session=${tokAdmin}` });
+    assert.strictEqual(r.body.admin.username, 'Stary.Admin');
+    assert.strictEqual(r.body.count, 1);
+    assert.strictEqual((await client(s).req('GET', '/api/wiki/auth/me', undefined, { cookie: `wiki_session=${tokExpired}` })).status, 401);
+    assert.strictEqual(dbSessions(dir).length, 2, 'wygasla i osierocona sesja pominiete');
+    // stare haslo dziala, notatka odszyfrowana, ID bez zmian, kolejnosc i status zachowane
+    r = await client(s).req('POST', '/api/wiki/auth/login', { username: 'stary.admin', password: 'Stare-haslo-admina-1' });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.user.id, users[0].id);
+    r = await client(s).req('POST', '/api/wiki/auth/login', { username: 'czekajacy', password: 'Stare-haslo-czeka-1' });
+    assert.strictEqual(r.body.code, 'pending');
+    const list = (await admin(s).req('GET', '/api/wiki/admin/users')).body.users;
+    assert.strictEqual(list.length, 3);
+    assert.strictEqual(list.find((x) => x.username === 'Stary.Admin').note, 'notatka TAJNA-LEGACY');
+    assert.strictEqual(list.find((x) => x.username === 'Stary.Admin').role, 'admin');
+    assert.match(dbUsers(dir)[0].noteEnc, /^v1:/);
+    // unikalnosc loginu obejmuje zaimportowane konta
+    r = await client(s).req('POST', '/api/wiki/auth/register', { username: 'STARY_USER', password: 'Dlugie-haslo-99' });
+    assert.strictEqual(r.status, 409);
+    await s.stop();
+    // ponowny start: brak ponownego importu (nawet gdy ktos podrzuci stare pliki)
+    fs.writeFileSync(path.join(dir, 'wiki-users.json'), JSON.stringify({ users: [await mk('44444444-4444-4444-8444-444444444444', 'podrzucony', 'Stare-haslo-podrz-1')] }));
+    s = await startServer(dir);
+    assert.strictEqual(dbUsers(dir).length, 3);
+    assert.ok(fs.existsSync(path.join(dir, 'wiki-users.json')), 'plik nieuzywany zostaje nietkniety');
+  } finally {
     if (s) await s.stop();
   }
 });

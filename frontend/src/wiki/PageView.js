@@ -7,6 +7,8 @@ import { api, categoryPath, fmtDate, pagePath, slugify, userName } from './wikiA
 import { useWikiData } from './wikiData';
 import { useWikiAuth } from './WikiAuth';
 import WikiMarkdown from './WikiMarkdown';
+import Infobox from './Infobox';
+import { normalizeInfobox } from './infoboxModel';
 import { alertSx, Card, dangerButtonSx, dialogProps, fieldSx, GhostButton, GoldButton, linkSx, Loading } from './wikiUi';
 
 export const setWikiTitle = (title) => {
@@ -176,6 +178,7 @@ const PageView = ({ slugOverride }) => {
   const redirectedFrom = (location.state && location.state.redirectedFrom) || state.redirectedFrom;
   const categories = page.categories || [];
   const isStart = page.slug === 'start';
+  const hasCard = !!normalizeInfobox(page.infobox);
 
   return (
     <Box>
@@ -203,6 +206,8 @@ const PageView = ({ slugOverride }) => {
           Ostatnio edytował(a) <strong style={{ color: 'var(--ink)' }}>{userName(page.updatedBy)}</strong>, {fmtDate(page.updatedAt)} · wersja {page.rev}
         </Typography>
         {actionError && <Alert severity="error" sx={{ ...alertSx, mb: 2 }} onClose={() => setActionError('')}>{actionError}</Alert>}
+        <div className={hasCard ? 'wiki-has-infobox' : undefined}>
+        <Infobox infobox={page.infobox} pageTitle={page.title} editTo={`/wiki/edytuj/${encodeURIComponent(page.slug)}?karta=1`} />
         <Toc items={toc} />
         <div ref={contentRef}>
           {page.content && page.content.trim() ? (
@@ -210,6 +215,8 @@ const PageView = ({ slugOverride }) => {
           ) : (
             <Typography sx={{ color: 'var(--ink-dim)', fontStyle: 'italic' }}>Ta strona jest pusta. Kliknij „Edytuj”, żeby coś dopisać.</Typography>
           )}
+        </div>
+        <div style={{ clear: 'both' }} />
         </div>
         {categories.length > 0 && (
           <Box sx={{ mt: 4, pt: 2, borderTop: '1px solid rgba(var(--accent-rgb),0.25)', display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -6,6 +6,7 @@ import { api, fmtDate, KIND_LABELS, pagePath, userName } from './wikiApi';
 import { useWikiData } from './wikiData';
 import WikiMarkdown from './WikiMarkdown';
 import DiffView from './DiffView';
+import Infobox, { InfoboxDiff } from './Infobox';
 import { setWikiTitle } from './PageView';
 import { alertSx, Card, dialogProps, fieldSx, GhostButton, GoldButton, linkSx, Loading, PageHeading } from './wikiUi';
 
@@ -72,11 +73,11 @@ const HistoryPage = () => {
     [base, cache]
   );
 
-  // Wczytaj potrzebne wersje dla podgladu / porownania
+  // Wczytaj potrzebne wersje dla podgladu / porownania / okna przywracania (karta: aktualna vs przywracana)
   useEffect(() => {
-    const need = [view, cmpFrom, cmpTo].filter((r) => r && !cache[r]);
+    const need = [view, cmpFrom, cmpTo, restoreRev, restoreRev && revs && revs[0] && revs[0].rev].filter((r) => r && !cache[r]);
     need.forEach((r) => getRev(r).catch((e) => setError(e.message)));
-  }, [view, cmpFrom, cmpTo, cache, getRev]);
+  }, [view, cmpFrom, cmpTo, restoreRev, revs, cache, getRev]);
 
   const restore = async () => {
     setBusy(true);
@@ -115,7 +116,9 @@ const HistoryPage = () => {
               Wersja {r.rev} · {userName(r.by)} · {fmtDate(r.at)} {r.summary ? `· „${r.summary}”` : ''}
             </Typography>
             <Typography variant="h5" component="h2" sx={{ color: 'var(--gold-light)', mb: 2 }}>{r.title}</Typography>
+            <Infobox infobox={r.infobox} pageTitle={r.title} />
             <WikiMarkdown content={r.content || ''} />
+            <div style={{ clear: 'both' }} />
             {(r.categories || []).length > 0 && <Typography sx={{ mt: 2, color: 'var(--ink-dim)' }}>Kategorie: {r.categories.join(', ')}</Typography>}
             {revs[0] && r.rev !== revs[0].rev && (
               <GoldButton sx={{ mt: 3 }} onClick={() => setRestoreRev(r.rev)}>Przywróć tę wersję</GoldButton>
@@ -141,6 +144,7 @@ const HistoryPage = () => {
             {(a.categories || []).join(', ') !== (b.categories || []).join(', ') && (
               <Typography sx={{ mb: 1 }}>Kategorie: {(a.categories || []).join(', ') || '—'} → {(b.categories || []).join(', ') || '—'}</Typography>
             )}
+            <InfoboxDiff oldInfobox={a.infobox} newInfobox={b.infobox} title={`Karta (wersja ${a.rev} → ${b.rev})`} />
             <DiffView oldText={a.content} newText={b.content} oldLabel={`Wersja ${a.rev}`} newLabel={`Wersja ${b.rev}`} />
           </>
         )}
@@ -209,6 +213,9 @@ const HistoryPage = () => {
           <Typography sx={{ color: 'var(--ink-dim)', mb: 2 }}>
             Powstanie nowa wersja strony z treścią wersji {restoreRev}. Obecna treść zostaje w historii – nic nie przepada.
           </Typography>
+          {restoreRev && revs[0] && cache[restoreRev] && cache[revs[0].rev] && (
+            <InfoboxDiff oldInfobox={cache[revs[0].rev].infobox} newInfobox={cache[restoreRev].infobox} title="Karta po przywróceniu (aktualna → przywracana)" />
+          )}
           <TextField label="Opis zmiany (opcjonalnie)" value={restoreSummary} onChange={(e) => setRestoreSummary(e.target.value)} fullWidth sx={fieldSx} inputProps={{ maxLength: 200 }} />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
