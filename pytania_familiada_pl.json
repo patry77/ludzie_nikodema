@@ -86,7 +86,7 @@
     "punkty": 7
    },
    {
-    "tekst": "CHLEB",
+    "tekst": "CUKIER",
     "punkty": 6
    }
   ],
@@ -148,7 +148,7 @@
     "punkty": 3
    },
    {
-    "tekst": "WYBIJANIE LAT",
+    "tekst": "TARGANIE ZA USZY",
     "punkty": 3
    }
   ],
@@ -280,7 +280,7 @@
  },
  {
   "id": "fam-pl-0010",
-  "pytanie": "Wymień coś, co ludzie smarują olejem lub oliwką",
+  "pytanie": "Wymień coś, co ludzie smarują lub polewają olejem lub oliwą",
   "odpowiedzi": [
    {
     "tekst": "CIAŁO",
@@ -516,7 +516,7 @@
     "punkty": 9
    },
    {
-    "tekst": "SZPARA W DRZWI",
+    "tekst": "SZCZELINA",
     "punkty": 6
    }
   ],
@@ -620,7 +620,7 @@
     "punkty": 15
    },
    {
-    "tekst": "ZOSTAWIĆ NAPIWEK",
+    "tekst": "NAPIWEK",
     "punkty": 14
    },
    {
@@ -694,7 +694,7 @@
  },
  {
   "id": "fam-pl-0024",
-  "pytanie": "Wymień coś, któremu kobietom trudno się oprzeć",
+  "pytanie": "Wymień coś, czemu kobietom trudno się oprzeć",
   "odpowiedzi": [
    {
     "tekst": "ZAKUPY",
@@ -1116,7 +1116,7 @@
     "punkty": 5
    },
    {
-    "tekst": "PIENIĄDZE",
+    "tekst": "NOŻE",
     "punkty": 3
    }
   ],
@@ -1537,7 +1537,7 @@
   "pytanie": "Wymień coś z dziurami",
   "odpowiedzi": [
    {
-    "tekst": "SER Z DZIURAMI",
+    "tekst": "SER",
     "punkty": 45
    },
    {
@@ -1758,7 +1758,7 @@
     "punkty": 4
    },
    {
-    "tekst": "BOKSERKI",
+    "tekst": "WKŁADKI DO BUTÓW",
     "punkty": 2
    }
   ],
@@ -2234,7 +2234,7 @@
     "punkty": 8
    },
    {
-    "tekst": "PAROWÓZ",
+    "tekst": "GARNEK",
     "punkty": 4
    }
   ],
@@ -3186,7 +3186,7 @@
     "punkty": 43
    },
    {
-    "tekst": "DRUGA KAWA",
+    "tekst": "KAWA",
     "punkty": 13
    },
    {
@@ -3295,7 +3295,7 @@
     "punkty": 3
    },
    {
-    "tekst": "ZWIERZAK",
+    "tekst": "KOMPUTER",
     "punkty": 2
    }
   ],
@@ -3426,7 +3426,7 @@
   "pytanie": "Wymień coś, czego trzymasz zapasowe egzemplarze",
   "odpowiedzi": [
    {
-    "tekst": "KOŁO ZAPASOWE",
+    "tekst": "KOŁO",
     "punkty": 73
    },
    {
@@ -4646,7 +4646,7 @@
     "punkty": 9
    },
    {
-    "tekst": "SZARLOTKA",
+    "tekst": "ARBUZ",
     "punkty": 6
    },
    {
@@ -4724,7 +4724,7 @@
  },
  {
   "id": "fam-pl-0158",
-  "pytanie": "Poza bronią palną, wymień coś, w co się celuje",
+  "pytanie": "Poza bronią palną, wymień coś, czym się celuje",
   "odpowiedzi": [
    {
     "tekst": "ŁUK",
@@ -5820,7 +5820,7 @@
  },
  {
   "id": "fam-pl-0194",
-  "pytanie": "Wymień, kim chłopcy bawią się w dzieciństwie",
+  "pytanie": "Wymień, kim chłopcy udają, że są, gdy się bawią",
   "odpowiedzi": [
    {
     "tekst": "STRAŻAKIEM",
@@ -5874,7 +5874,7 @@
     "punkty": 4
    },
    {
-    "tekst": "CZOŁG",
+    "tekst": "NA GAZ",
     "punkty": 3
    }
   ],
@@ -6044,7 +6044,7 @@
     "punkty": 24
    },
    {
-    "tekst": "BERKA",
+    "tekst": "BEREK",
     "punkty": 23
    },
    {
@@ -6161,7 +6161,7 @@
  },
  {
   "id": "fam-pl-0205",
-  "pytanie": "Wymień cichego zwierzaka",
+  "pytanie": "Wymień ciche zwierzę",
   "odpowiedzi": [
    {
     "tekst": "KOT",
@@ -6192,7 +6192,7 @@
  },
  {
   "id": "fam-pl-0206",
-  "pytanie": "Wymień coś, o co kłócą się nastoletnie rodzeństwo",
+  "pytanie": "Wymień coś, o co kłóci się nastoletnie rodzeństwo",
   "odpowiedzi": [
    {
     "tekst": "UBRANIA",
@@ -6234,7 +6234,7 @@
     "punkty": 14
    },
    {
-    "tekst": "LISTEK",
+    "tekst": "LIŚCIK",
     "punkty": 10
    },
    {
@@ -6285,7 +6285,7 @@
  },
  {
   "id": "fam-pl-0209",
-  "pytanie": "Wymień rzecz, o którą kobiety muszą rywalizować o uwagę męża",
+  "pytanie": "Wymień rzecz, z którą kobiety muszą rywalizować o uwagę męża",
   "odpowiedzi": [
    {
     "tekst": "TELEWIZOR",
@@ -6447,7 +6447,7 @@
     "punkty": 41
    },
    {
-    "tekst": "ZSZYWACZ",
+    "tekst": "ZSZYWACZA",
     "punkty": 22
    },
    {
@@ -6746,7 +6746,7 @@
  },
  {
   "id": "fam-pl-0224",
-  "pytanie": "Wymień rzecz, z której ludzie bywają zwalniani",
+  "pytanie": "Wymień, skąd ludzie bywają wyrzucani",
   "odpowiedzi": [
    {
     "tekst": "ZE SZKOŁY",
@@ -6757,7 +6757,7 @@
     "punkty": 32
    },
    {
-    "tekst": "Z ŁAWY PRZYS.",
+    "tekst": "Z KLUBU",
     "punkty": 13
    },
    {
@@ -6970,11 +6970,11 @@
     "punkty": 36
    },
    {
-    "tekst": "ULUBIENIEC",
+    "tekst": "PUPILEK",
     "punkty": 20
    },
    {
-    "tekst": "JAJOGŁOWY",
+    "tekst": "PROFESOREK",
     "punkty": 10
    },
    {
@@ -7071,7 +7071,7 @@
     "punkty": 13
    },
    {
-    "tekst": "PŁYWANIE ŁODZIĄ",
+    "tekst": "ŻEGLARSTWO",
     "punkty": 11
    },
    {
@@ -7087,7 +7087,7 @@
  },
  {
   "id": "fam-pl-0235",
-  "pytanie": "Wymień coś, co ludzie oszczędzają",
+  "pytanie": "Wymień coś, co ludzie zbierają i odkładają",
   "odpowiedzi": [
    {
     "tekst": "PIENIĄDZE",
@@ -7195,7 +7195,7 @@
     "punkty": 9
    },
    {
-    "tekst": "MAJONEZ",
+    "tekst": "WODA",
     "punkty": 6
    },
    {
@@ -7423,7 +7423,7 @@
   "pytanie": "Wymień coś, co się zagina lub zaplątuje",
   "odpowiedzi": [
    {
-    "tekst": "SZYJA",
+    "tekst": "SZNUREK",
     "punkty": 23
    },
    {
@@ -7443,7 +7443,7 @@
     "punkty": 12
    },
    {
-    "tekst": "PLECY",
+    "tekst": "SŁUCHAWKI",
     "punkty": 4
    }
   ],
@@ -7966,7 +7966,7 @@
     "punkty": 10
    },
    {
-    "tekst": "PODAJĄ LISTY",
+    "tekst": "PODAJĄ LIŚCIKI",
     "punkty": 10
    },
    {
@@ -7985,7 +7985,7 @@
     "punkty": 58
    },
    {
-    "tekst": "PILOT SAMOLOTU",
+    "tekst": "INFLUENCER",
     "punkty": 14
    },
    {
@@ -7993,7 +7993,7 @@
     "punkty": 7
    },
    {
-    "tekst": "MECHANIK AUT.",
+    "tekst": "YOUTUBER",
     "punkty": 4
    },
    {
@@ -8218,7 +8218,7 @@
  },
  {
   "id": "fam-pl-0272",
-  "pytanie": "Wymień coś, co polewasz jedzenie",
+  "pytanie": "Wymień coś, czym polewasz jedzenie",
   "odpowiedzi": [
    {
     "tekst": "SOS",
@@ -8233,7 +8233,7 @@
     "punkty": 15
    },
    {
-    "tekst": "SÓL",
+    "tekst": "OLIWA",
     "punkty": 9
    },
    {
@@ -8299,7 +8299,7 @@
     "punkty": 2
    },
    {
-    "tekst": "CHUSTKĘ",
+    "tekst": "PARAGON",
     "punkty": 2
    }
   ],
@@ -8407,7 +8407,7 @@
     "punkty": 14
    },
    {
-    "tekst": "KORALE",
+    "tekst": "KORALOWCE",
     "punkty": 13
    },
    {
@@ -8419,7 +8419,7 @@
     "punkty": 12
    },
    {
-    "tekst": "RAFA",
+    "tekst": "KAMIENIE",
     "punkty": 6
    }
   ],
@@ -8705,7 +8705,7 @@
   "pytanie": "Poza piłkami, wymień coś, czym żongluje żongler",
   "odpowiedzi": [
    {
-    "tekst": "KEGLE",
+    "tekst": "MACZUGI",
     "punkty": 50
    },
    {
@@ -8945,7 +8945,7 @@
     "punkty": 8
    },
    {
-    "tekst": "PAŁECZKI",
+    "tekst": "PALUSZKI",
     "punkty": 5
    },
    {
@@ -8968,7 +8968,7 @@
     "punkty": 35
    },
    {
-    "tekst": "FASOLA",
+    "tekst": "ZIEMNIAKI",
     "punkty": 33
    },
    {
@@ -9459,15 +9459,15 @@
   "pytanie": "Wymień zawód, w którym ludzie trafiają na nagłówki gazet",
   "odpowiedzi": [
    {
-    "tekst": "POLITYKA",
+    "tekst": "POLITYK",
     "punkty": 53
    },
    {
-    "tekst": "SHOWBIZNES",
+    "tekst": "CELEBRYTA",
     "punkty": 21
    },
    {
-    "tekst": "SPORT",
+    "tekst": "SPORTOWIEC",
     "punkty": 14
    },
    {
@@ -9839,7 +9839,7 @@
  },
  {
   "id": "fam-pl-0327",
-  "pytanie": "Wymień coś, co się psuje i butwieje",
+  "pytanie": "Wymień coś, co gnije lub próchnieje",
   "odpowiedzi": [
    {
     "tekst": "ZĘBY",
@@ -10075,7 +10075,7 @@
  },
  {
   "id": "fam-pl-0335",
-  "pytanie": "Wymień coś, co jesz tylko wtedy, gdy masz ochotę",
+  "pytanie": "Wymień coś, co jesz, gdy najdzie cię zachcianka",
   "odpowiedzi": [
    {
     "tekst": "LODY",
@@ -10345,7 +10345,7 @@
     "punkty": 48
    },
    {
-    "tekst": "DETELKA",
+    "tekst": "KONICZYNKA",
     "punkty": 37
    },
    {
@@ -10384,7 +10384,7 @@
     "punkty": 2
    },
    {
-    "tekst": "MEBLE",
+    "tekst": "ODŚWIEŻACZ",
     "punkty": 2
    }
   ],
@@ -10592,7 +10592,7 @@
   "pytanie": "Wymień coś, z czego ludzie wypadają",
   "odpowiedzi": [
    {
-    "tekst": "MIŁOŚĆ",
+    "tekst": "ROWER",
     "punkty": 41
    },
    {
@@ -10616,7 +10616,7 @@
  },
  {
   "id": "fam-pl-0354",
-  "pytanie": "Wymień coś, co zakłada się niemowlęciu",
+  "pytanie": "Wymień coś, co zakłada się lub nakłada niemowlęciu",
   "odpowiedzi": [
    {
     "tekst": "PIELUCHĘ",
@@ -10670,7 +10670,7 @@
  },
  {
   "id": "fam-pl-0356",
-  "pytanie": "Wymień pracę wymagającą pracy na dachu",
+  "pytanie": "Wymień zawód wymagający wchodzenia na dach",
   "odpowiedzi": [
    {
     "tekst": "DACHARZ",
@@ -10681,11 +10681,11 @@
     "punkty": 27
    },
    {
-    "tekst": "ANTENA",
+    "tekst": "MONTER ANTEN",
     "punkty": 11
    },
    {
-    "tekst": "NAPRAWA DACHU",
+    "tekst": "MONTER PANELI",
     "punkty": 6
    },
    {
@@ -11029,7 +11029,7 @@
     "punkty": 13
    },
    {
-    "tekst": "RELAKS",
+    "tekst": "JEDZENIE",
     "punkty": 7
    },
    {
@@ -11485,11 +11485,11 @@
     "punkty": 57
    },
    {
-    "tekst": "FRYZURĘ",
+    "tekst": "KOŚĆ",
     "punkty": 18
    },
    {
-    "tekst": "STÓŁ",
+    "tekst": "PIEKARNIK",
     "punkty": 14
    },
    {
@@ -11609,7 +11609,7 @@
     "punkty": 7
    },
    {
-    "tekst": "DZIAŁKA",
+    "tekst": "UPRAWIA DZIAŁKĘ",
     "punkty": 4
    },
    {
@@ -11655,7 +11655,7 @@
     "punkty": 36
    },
    {
-    "tekst": "KOLEJOWY",
+    "tekst": "INFORMATYK",
     "punkty": 25
    },
    {
@@ -11965,7 +11965,7 @@
  },
  {
   "id": "fam-pl-0401",
-  "pytanie": "Wymień coś, czego niektórzy mężczyźni nadal uważają za niemęskie",
+  "pytanie": "Wymień coś, co niektórzy mężczyźni nadal uważają za niemęskie",
   "odpowiedzi": [
    {
     "tekst": "PŁACZ",
@@ -12054,7 +12054,7 @@
  },
  {
   "id": "fam-pl-0404",
-  "pytanie": "Wymień pracę, której nie możesz uwierzyć, że nie da się komuś zlecić",
+  "pytanie": "Wymień pracę, której nikt nie chciałby wykonywać",
   "odpowiedzi": [
    {
     "tekst": "ŚMIECIARZ",
@@ -12073,7 +12073,7 @@
     "punkty": 10
    },
    {
-    "tekst": "KOSTNICA",
+    "tekst": "GRABARZ",
     "punkty": 7
    },
    {
@@ -12255,7 +12255,7 @@
  },
  {
   "id": "fam-pl-0411",
-  "pytanie": "Do kogo zwraca się zamężna kobieta, gdy pokłóci się z mężem?",
+  "pytanie": "Komu zwierza się żona po kłótni z mężem?",
   "odpowiedzi": [
    {
     "tekst": "PRZYJACIÓŁKA",
@@ -12266,7 +12266,7 @@
     "punkty": 23
    },
    {
-    "tekst": "DO SIEBIE",
+    "tekst": "NIKOMU",
     "punkty": 17
    },
    {
@@ -12282,7 +12282,7 @@
  },
  {
   "id": "fam-pl-0412",
-  "pytanie": "Wymień coś, co robisz przed lustrem",
+  "pytanie": "Wymień coś, co człowiek robi przed lustrem",
   "odpowiedzi": [
    {
     "tekst": "CZESZE WŁOSY",
@@ -12494,7 +12494,7 @@
     "punkty": 15
    },
    {
-    "tekst": "BEZSENNOŚĆ",
+    "tekst": "BÓL",
     "punkty": 6
    },
    {
@@ -12830,7 +12830,7 @@
   "pytanie": "Wymień coś z dziurą pośrodku",
   "odpowiedzi": [
    {
-    "tekst": "PĄCZEK",
+    "tekst": "DONUT",
     "punkty": 84
    },
    {
@@ -12838,7 +12838,7 @@
     "punkty": 5
    },
    {
-    "tekst": "BAGIETKA",
+    "tekst": "BAJGIEL",
     "punkty": 4
    },
    {
@@ -12989,7 +12989,7 @@
     "punkty": 13
    },
    {
-    "tekst": "TORBĘ CHŁODNIĄ",
+    "tekst": "TORBĘ TERMICZNĄ",
     "punkty": 8
    },
    {
@@ -13097,7 +13097,7 @@
     "punkty": 7
    },
    {
-    "tekst": "NOSICIEL",
+    "tekst": "BAGAŻOWY",
     "punkty": 4
    },
    {
@@ -13151,7 +13151,7 @@
     "punkty": 19
    },
    {
-    "tekst": "CHWASTY",
+    "tekst": "RĘKAWY",
     "punkty": 16
    },
    {
@@ -13387,7 +13387,7 @@
     "punkty": 24
    },
    {
-    "tekst": "RODZINA",
+    "tekst": "Z RODZINĄ",
     "punkty": 5
    },
    {
@@ -13561,7 +13561,7 @@
     "punkty": 31
    },
    {
-    "tekst": "MASŁO",
+    "tekst": "KOREKTOR",
     "punkty": 16
    },
    {
@@ -13882,7 +13882,7 @@
  },
  {
   "id": "fam-pl-0468",
-  "pytanie": "Wymień coś, co żona prosi męża, żeby kupił w drodze do domu",
+  "pytanie": "Wymień coś, co żona prosi męża, żeby kupił lub odebrał w drodze do domu",
   "odpowiedzi": [
    {
     "tekst": "MLEKO",
@@ -14125,7 +14125,7 @@
     "punkty": 5
    },
    {
-    "tekst": "SŁOŃCE",
+    "tekst": "PROSTOWANIE",
     "punkty": 3
    }
   ],
@@ -14341,37 +14341,6 @@
   "dodano": 1796419703609
  },
  {
-  "id": "fam-pl-0484",
-  "pytanie": "Wymień coś, co ludzie walą",
-  "odpowiedzi": [
-   {
-    "tekst": "GWOŹDZIE",
-    "punkty": 41
-   },
-   {
-    "tekst": "MIĘSO",
-    "punkty": 35
-   },
-   {
-    "tekst": "PIĘŚCIĄ",
-    "punkty": 10
-   },
-   {
-    "tekst": "W BRUK",
-    "punkty": 4
-   },
-   {
-    "tekst": "W BIURKO",
-    "punkty": 2
-   },
-   {
-    "tekst": "CIASTO",
-    "punkty": 2
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
   "id": "fam-pl-0485",
   "pytanie": "Wymień bajkę, która jest też historią miłosną",
   "odpowiedzi": [
@@ -14578,26 +14547,26 @@
  },
  {
   "id": "fam-pl-0492",
-  "pytanie": "Wymień coś, co ludzie oszukują",
+  "pytanie": "Wymień coś, przy czym ludzie oszukują",
   "odpowiedzi": [
    {
     "tekst": "PODATKI",
     "punkty": 67
    },
    {
-    "tekst": "NA SPRAWDZIANIE",
+    "tekst": "SPRAWDZIAN",
     "punkty": 16
    },
    {
-    "tekst": "DIETĘ",
+    "tekst": "DIETA",
     "punkty": 8
    },
    {
-    "tekst": "MAŁŻONKA",
+    "tekst": "MAŁŻONEK",
     "punkty": 7
    },
    {
-    "tekst": "W KARTY",
+    "tekst": "KARTY",
     "punkty": 2
    }
   ],
@@ -15065,7 +15034,7 @@
  },
  {
   "id": "fam-pl-0509",
-  "pytanie": "Wymień pracę, która robi tyle hałasu, że budzi cię rano",
+  "pytanie": "Wymień coś, co hałasuje tak, że budzi cię rano",
   "odpowiedzi": [
    {
     "tekst": "ŚMIECIARKA",
@@ -15196,7 +15165,7 @@
     "punkty": 14
    },
    {
-    "tekst": "PAZNOKCIE",
+    "tekst": "MALOWAĆ PAZN.",
     "punkty": 8
    },
    {
@@ -15246,7 +15215,7 @@
     "punkty": 29
    },
    {
-    "tekst": "PROG DOMU",
+    "tekst": "PRÓG DOMU",
     "punkty": 17
    },
    {
@@ -15427,37 +15396,6 @@
   "dodano": 1796419703609
  },
  {
-  "id": "fam-pl-0522",
-  "pytanie": "Wymień wymówkę, której ludzie używają, żeby uniknąć bycia ławnikiem",
-  "odpowiedzi": [
-   {
-    "tekst": "CHOROBĘ",
-    "punkty": 38
-   },
-   {
-    "tekst": "PRACĘ",
-    "punkty": 35
-   },
-   {
-    "tekst": "DZIECKO",
-    "punkty": 7
-   },
-   {
-    "tekst": "ZNAJOMOŚĆ SPRAWY",
-    "punkty": 5
-   },
-   {
-    "tekst": "ZNAJOMYCH",
-    "punkty": 4
-   },
-   {
-    "tekst": "WYJAZD",
-    "punkty": 3
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
   "id": "fam-pl-0523",
   "pytanie": "Wymień coś, co rodzice nagrywają kamerą, gdy robi to ich niemowlę",
   "odpowiedzi": [
@@ -15567,7 +15505,7 @@
     "punkty": 5
    },
    {
-    "tekst": "WESELE",
+    "tekst": "WALENTYNKI",
     "punkty": 5
    }
   ],
@@ -15706,7 +15644,7 @@
     "punkty": 9
    },
    {
-    "tekst": "DONOSICIEL",
+    "tekst": "KAPUŚ",
     "punkty": 8
    },
    {
@@ -16069,7 +16007,7 @@
     "punkty": 25
    },
    {
-    "tekst": "PODŁOGI",
+    "tekst": "MYCIE PODŁÓG",
     "punkty": 20
    },
    {
@@ -16119,11 +16057,11 @@
   "pytanie": "Komu mówisz, gdy masz problemy z małżonkiem?",
   "odpowiedzi": [
    {
-    "tekst": "PRZYJACIEL",
+    "tekst": "PRZYJACIELOWI",
     "punkty": 59
    },
    {
-    "tekst": "RODZEŃSTWO",
+    "tekst": "RODZEŃSTWU",
     "punkty": 13
    },
    {
@@ -16293,7 +16231,7 @@
   "pytanie": "Wymień białe zwierzę",
   "odpowiedzi": [
    {
-    "tekst": "BIAŁY MIŚ",
+    "tekst": "MIŚ POLARNY",
     "punkty": 63
    },
    {
@@ -16363,7 +16301,7 @@
     "punkty": 21
    },
    {
-    "tekst": "SAMOCHÓD",
+    "tekst": "CHOINKĘ",
     "punkty": 7
    },
    {
@@ -16502,7 +16440,7 @@
     "punkty": 19
    },
    {
-    "tekst": "HORBATY",
+    "tekst": "HUMBAK",
     "punkty": 11
    },
    {
@@ -16510,7 +16448,7 @@
     "punkty": 3
    },
    {
-    "tekst": "BIAŁUGA",
+    "tekst": "BIELUCHA",
     "punkty": 2
    }
   ],
@@ -17233,7 +17171,7 @@
     "punkty": 6
    },
    {
-    "tekst": "ZAKUPY",
+    "tekst": "ROBIĄ ZAKUPY",
     "punkty": 4
    },
    {
@@ -17334,7 +17272,7 @@
  },
  {
   "id": "fam-pl-0588",
-  "pytanie": "Wymień rodzaj skopu lub lunety",
+  "pytanie": "Wymień przyrząd, którego nazwa kończy się na -SKOP",
   "odpowiedzi": [
    {
     "tekst": "TELESKOP",
@@ -17345,7 +17283,7 @@
     "punkty": 14
    },
    {
-    "tekst": "LUNETA",
+    "tekst": "STETOSKOP",
     "punkty": 8
    },
    {
@@ -17422,7 +17360,7 @@
     "punkty": 28
    },
    {
-    "tekst": "OSŁADĘ",
+    "tekst": "OGŁADĘ",
     "punkty": 21
    },
    {
@@ -17832,7 +17770,7 @@
     "punkty": 33
    },
    {
-    "tekst": "CHAMELEON",
+    "tekst": "KAMELEON",
     "punkty": 4
    },
    {
@@ -18010,7 +17948,7 @@
     "punkty": 4
    },
    {
-    "tekst": "CHWASTOBÓJCZE",
+    "tekst": "NA CHWASTY",
     "punkty": 4
    }
   ],
@@ -18110,11 +18048,11 @@
     "punkty": 67
    },
    {
-    "tekst": "SZYBY",
+    "tekst": "UBRANIA",
     "punkty": 17
    },
    {
-    "tekst": "OKULARY",
+    "tekst": "BRWI",
     "punkty": 8
    },
    {
@@ -18203,7 +18141,7 @@
     "punkty": 19
    },
    {
-    "tekst": "KAMIZELKA",
+    "tekst": "KAFTAN BEZPIECZ.",
     "punkty": 10
    },
    {
@@ -18226,11 +18164,11 @@
     "punkty": 45
    },
    {
-    "tekst": "ZRZUCIĆ PRACĘ",
+    "tekst": "RZUCIĆ PRACĘ",
     "punkty": 19
    },
    {
-    "tekst": "POWIEDZIEĆ MU",
+    "tekst": "ODPYSKOWAĆ",
     "punkty": 12
    },
    {
@@ -18392,7 +18330,7 @@
     "punkty": 54
    },
    {
-    "tekst": "SZYNKA",
+    "tekst": "PIERNIK",
     "punkty": 26
    },
    {
@@ -18400,11 +18338,11 @@
     "punkty": 7
    },
    {
-    "tekst": "MARCHEWKA",
+    "tekst": "BABKA",
     "punkty": 6
    },
    {
-    "tekst": "BATATY",
+    "tekst": "MAZUREK",
     "punkty": 2
    }
   ],
@@ -18524,7 +18462,7 @@
     "punkty": 3
    },
    {
-    "tekst": "DRĄŻĄ",
+    "tekst": "PRZEDRZEŹNIAJĄ",
     "punkty": 3
    }
   ],
@@ -18532,7 +18470,7 @@
  },
  {
   "id": "fam-pl-0630",
-  "pytanie": "Wymień coś, co widać na torach",
+  "pytanie": "Wymień coś, co widać na torze (kolejowym lub wyścigowym)",
   "odpowiedzi": [
    {
     "tekst": "POCIĄG",
@@ -18617,7 +18555,7 @@
  },
  {
   "id": "fam-pl-0633",
-  "pytanie": "Co jedno przeraża małe dzieci najbardziej?",
+  "pytanie": "Co najbardziej przeraża małe dzieci?",
   "odpowiedzi": [
    {
     "tekst": "CIEMNOŚĆ",
@@ -18752,7 +18690,7 @@
     "punkty": 7
    },
    {
-    "tekst": "LASKA",
+    "tekst": "SZALIK",
     "punkty": 4
    },
    {
@@ -18802,7 +18740,7 @@
     "punkty": 30
    },
    {
-    "tekst": "ŚLUB",
+    "tekst": "OŚWIADCZYNY",
     "punkty": 14
    },
    {
@@ -18872,7 +18810,7 @@
  },
  {
   "id": "fam-pl-0642",
-  "pytanie": "Wymień coś w życiu, co często przeterminowuje się lub się spóźnia",
+  "pytanie": "Wymień coś, co często bywa zaległe lub spóźnione",
   "odpowiedzi": [
    {
     "tekst": "KSIĄŻKI Z BIBL.",
@@ -18887,7 +18825,7 @@
     "punkty": 9
    },
    {
-    "tekst": "WAKACJE",
+    "tekst": "URLOP",
     "punkty": 9
    },
    {
@@ -18902,7 +18840,7 @@
   "pytanie": "Wymień coś, w trakcie czego zawsze jesteś, gdy dzwoni telefon",
   "odpowiedzi": [
    {
-    "tekst": "W ŁAZIENCE",
+    "tekst": "KĄPIEL",
     "punkty": 49
    },
    {
@@ -19061,7 +18999,7 @@
     "punkty": 3
    },
    {
-    "tekst": "MATURA",
+    "tekst": "KOMUNIA",
     "punkty": 2
    }
   ],
@@ -19185,7 +19123,7 @@
  },
  {
   "id": "fam-pl-0653",
-  "pytanie": "Wymień coś, co można strzelić lub pęknąć",
+  "pytanie": "Wymień coś, co strzela lub pęka",
   "odpowiedzi": [
    {
     "tekst": "POPCORN",
@@ -19204,7 +19142,7 @@
     "punkty": 4
    },
    {
-    "tekst": "BANIEŃKA",
+    "tekst": "BAŃKA MYDLANA",
     "punkty": 3
    }
   ],
@@ -20164,7 +20102,7 @@
     "punkty": 11
    },
    {
-    "tekst": "PLOTKARZ",
+    "tekst": "WSZYSTKOWIEDZĄCY",
     "punkty": 2
    }
   ],
@@ -21075,7 +21013,7 @@
   "pytanie": "Wymień coś, czym mierzy się w domu",
   "odpowiedzi": [
    {
-    "tekst": "MIARKA",
+    "tekst": "LINIJKA",
     "punkty": 42
    },
    {
@@ -21129,7 +21067,7 @@
     "punkty": 59
    },
    {
-    "tekst": "OZDOBĘ",
+    "tekst": "ZNACZEK MARKI",
     "punkty": 24
    },
    {
@@ -21179,11 +21117,11 @@
     "punkty": 13
    },
    {
-    "tekst": "KACZKA",
+    "tekst": "ŚLIWKOWY",
     "punkty": 8
    },
    {
-    "tekst": "OSTRA GORCZYCA",
+    "tekst": "MUSZTARDOWY",
     "punkty": 2
    }
   ],
@@ -21214,7 +21152,7 @@
  },
  {
   "id": "fam-pl-0732",
-  "pytanie": "Wymień coś, czym się kieruje",
+  "pytanie": "Wymień coś, czym się kieruje lub steruje",
   "odpowiedzi": [
    {
     "tekst": "SAMOCHÓD",
@@ -21432,11 +21370,11 @@
     "punkty": 18
    },
    {
-    "tekst": "DIETA",
+    "tekst": "STOSUJĄ DIETĘ",
     "punkty": 9
    },
    {
-    "tekst": "WITAMINY",
+    "tekst": "BIORĄ WITAMINY",
     "punkty": 2
    }
   ],
@@ -21467,14 +21405,14 @@
  },
  {
   "id": "fam-pl-0743",
-  "pytanie": "Wymień sok, który znajdziesz w tropikalnym ponczu owocowym",
+  "pytanie": "Wymień owoc, którego sok znajdziesz w tropikalnym ponczu",
   "odpowiedzi": [
    {
-    "tekst": "ANANASOWY",
+    "tekst": "ANANAS",
     "punkty": 60
    },
    {
-    "tekst": "POMARAŃCZOWY",
+    "tekst": "POMARAŃCZA",
     "punkty": 19
    },
    {
@@ -21589,7 +21527,7 @@
     "punkty": 18
    },
    {
-    "tekst": "WIOSŁARZ",
+    "tekst": "WIOŚLARZ",
     "punkty": 6
    },
    {
@@ -21608,7 +21546,7 @@
     "punkty": 68
    },
    {
-    "tekst": "KOLĘDY",
+    "tekst": "PŁYTY Z KOLĘDAMI",
     "punkty": 8
    },
    {
@@ -21727,7 +21665,7 @@
   "pytanie": "Wymień coś, co drzesz na małe kawałki przed wyrzuceniem",
   "odpowiedzi": [
    {
-    "tekst": "CZEK",
+    "tekst": "WYCIĄG BANKOWY",
     "punkty": 41
    },
    {
@@ -21747,7 +21685,7 @@
  },
  {
   "id": "fam-pl-0755",
-  "pytanie": "Wymień zawód, w którym dostaje się dużo poczty",
+  "pytanie": "Wymień branżę, w której dostaje się dużo listów",
   "odpowiedzi": [
    {
     "tekst": "SHOWBIZNES",
@@ -21777,15 +21715,15 @@
     "punkty": 47
    },
    {
-    "tekst": "WIOSŁOWANIE",
+    "tekst": "BOKS",
     "punkty": 25
    },
    {
-    "tekst": "PŁYWANIE",
+    "tekst": "TENIS",
     "punkty": 24
    },
    {
-    "tekst": "TENIS",
+    "tekst": "SIATKÓWKA",
     "punkty": 4
    }
   ],
@@ -22046,7 +21984,7 @@
     "punkty": 5
    },
    {
-    "tekst": "KRZYŻÓWKI",
+    "tekst": "ROBIĘ KRZYŻÓWKI",
     "punkty": 3
    }
   ],
@@ -22218,7 +22156,7 @@
   "pytanie": "Wymień coś, co spada",
   "odpowiedzi": [
    {
-    "tekst": "WODA",
+    "tekst": "DESZCZ",
     "punkty": 49
    },
    {
@@ -22272,7 +22210,7 @@
     "punkty": 43
    },
    {
-    "tekst": "PIENIĄDZE",
+    "tekst": "PASA",
     "punkty": 3
    }
   ],
@@ -22471,31 +22409,8 @@
     "punkty": 2
    },
    {
-    "tekst": "JABŁKA",
+    "tekst": "SUCHARY",
     "punkty": 2
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
-  "id": "fam-pl-0787",
-  "pytanie": "Wymień coś, na co się idzie na casting lub nabór",
-  "odpowiedzi": [
-   {
-    "tekst": "DRUŻYNA SPORTOWA",
-    "punkty": 38
-   },
-   {
-    "tekst": "SPEKTAKL",
-    "punkty": 29
-   },
-   {
-    "tekst": "MAŻORETKI",
-    "punkty": 21
-   },
-   {
-    "tekst": "PRACA",
-    "punkty": 5
    }
   ],
   "dodano": 1796419703609
@@ -22624,7 +22539,7 @@
   "pytanie": "Wymień coś, co ludzie myślą, że mogą o tobie wywnioskować z twojego ubioru",
   "odpowiedzi": [
    {
-    "tekst": "ZDROWIE",
+    "tekst": "ZAMOŻNOŚĆ",
     "punkty": 51
    },
    {
@@ -22847,7 +22762,7 @@
  },
  {
   "id": "fam-pl-0803",
-  "pytanie": "Wymień coś, o co prosisz przyjaciół, gdy jedziesz na wakacje",
+  "pytanie": "Wymień coś, co zostawiasz pod opieką przyjaciół, gdy jedziesz na wakacje",
   "odpowiedzi": [
    {
     "tekst": "ZWIERZAKA",
@@ -22912,7 +22827,7 @@
     "punkty": 5
    },
    {
-    "tekst": "KOSTNICA",
+    "tekst": "GRABARZ",
     "punkty": 3
    },
    {
@@ -22966,7 +22881,7 @@
     "punkty": 6
    },
    {
-    "tekst": "ZAPAŁKĘ",
+    "tekst": "ZAPAŁKA",
     "punkty": 3
    }
   ],
@@ -23491,7 +23406,7 @@
   "pytanie": "Wymień coś, co ludzie mielą",
   "odpowiedzi": [
    {
-    "tekst": "ZĘBY",
+    "tekst": "MIĘSO",
     "punkty": 55
    },
    {
@@ -23584,7 +23499,7 @@
  },
  {
   "id": "fam-pl-0834",
-  "pytanie": "Wymień coś, w czym sieje się całe pola",
+  "pytanie": "Wymień roślinę, którą obsiewa się całe pola",
   "odpowiedzi": [
    {
     "tekst": "KUKURYDZA",
@@ -23595,7 +23510,7 @@
     "punkty": 22
    },
    {
-    "tekst": "BAWEŁNA",
+    "tekst": "RZEPAK",
     "punkty": 8
    },
    {
@@ -23668,7 +23583,7 @@
     "punkty": 10
    },
    {
-    "tekst": "BRZUSZKI",
+    "tekst": "JOGA",
     "punkty": 5
    },
    {
@@ -23806,7 +23721,7 @@
     "punkty": 85
    },
    {
-    "tekst": "PRALNIA SAMOOBS.",
+    "tekst": "PRALNIA",
     "punkty": 4
    },
    {
@@ -23982,19 +23897,19 @@
   "pytanie": "Wymień rodzaj proszku",
   "odpowiedzi": [
    {
-    "tekst": "DLA DZIECI",
+    "tekst": "DO PRANIA",
     "punkty": 73
    },
    {
-    "tekst": "STRZELNICZY",
+    "tekst": "DO PIECZENIA",
     "punkty": 14
    },
    {
-    "tekst": "DO TWARZY",
+    "tekst": "DO ZMYWARKI",
     "punkty": 9
    },
    {
-    "tekst": "DO PIECZENIA",
+    "tekst": "DO ZĘBÓW",
     "punkty": 2
    }
   ],
@@ -24025,10 +23940,10 @@
  },
  {
   "id": "fam-pl-0853",
-  "pytanie": "Wymień coś, z czego robisz listę",
+  "pytanie": "Wymień rodzaj listy, którą często robisz",
   "odpowiedzi": [
    {
-    "tekst": "LISTA ZAKUPÓW",
+    "tekst": "ZAKUPÓW",
     "punkty": 83
    },
    {
@@ -24036,7 +23951,7 @@
     "punkty": 13
    },
    {
-    "tekst": "PREZENTY",
+    "tekst": "PREZENTÓW",
     "punkty": 2
    }
   ],
@@ -24074,7 +23989,7 @@
     "punkty": 42
    },
    {
-    "tekst": "STRZAŁ AUTA",
+    "tekst": "RURA WYDECHOWA",
     "punkty": 40
    },
    {
@@ -24316,7 +24231,7 @@
     "punkty": 89
    },
    {
-    "tekst": "NARTY WODNE",
+    "tekst": "SURFUJĄ",
     "punkty": 4
    },
    {
@@ -24712,7 +24627,7 @@
     "punkty": 77
    },
    {
-    "tekst": "KOMODĘ",
+    "tekst": "SZAFKĘ NOCNĄ",
     "punkty": 13
    },
    {
@@ -24858,7 +24773,7 @@
     "punkty": 14
    },
    {
-    "tekst": "SILNIK",
+    "tekst": "WANNĘ",
     "punkty": 10
    }
   ],
@@ -25038,7 +24953,7 @@
     "punkty": 35
    },
    {
-    "tekst": "GRY",
+    "tekst": "GRY PLANSZOWE",
     "punkty": 31
    },
    {
@@ -25092,7 +25007,7 @@
     "punkty": 4
    },
    {
-    "tekst": "BRUDNE PRANIE",
+    "tekst": "PREZENT",
     "punkty": 3
    }
   ],
@@ -25123,10 +25038,10 @@
  },
  {
   "id": "fam-pl-0899",
-  "pytanie": "Wymień coś, co pierzesz raz w tygodniu",
+  "pytanie": "Wymień coś, co myjesz lub pierzesz raz w tygodniu",
   "odpowiedzi": [
    {
-    "tekst": "PRANIE",
+    "tekst": "POŚCIEL",
     "punkty": 46
    },
    {
@@ -26216,29 +26131,6 @@
   "dodano": 1796419703609
  },
  {
-  "id": "fam-pl-0945",
-  "pytanie": "Gdybyś zgubił portfel, czego byś najbardziej żałował?",
-  "odpowiedzi": [
-   {
-    "tekst": "PRAWA JAZDY",
-    "punkty": 46
-   },
-   {
-    "tekst": "KART",
-    "punkty": 19
-   },
-   {
-    "tekst": "PIENIĘDZY",
-    "punkty": 17
-   },
-   {
-    "tekst": "ZDJĘĆ",
-    "punkty": 17
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
   "id": "fam-pl-0946",
   "pytanie": "Wymień coś, co znajdziesz w pokoju niemowlęcia",
   "odpowiedzi": [
@@ -26267,10 +26159,10 @@
  },
  {
   "id": "fam-pl-0947",
-  "pytanie": "Wymień coś, co robisz na ból brzucha",
+  "pytanie": "Wymień coś, co pomaga na ból brzucha",
   "odpowiedzi": [
    {
-    "tekst": "TABLETKĘ",
+    "tekst": "TABLETKA",
     "punkty": 84
    },
    {
@@ -26282,7 +26174,7 @@
     "punkty": 2
    },
    {
-    "tekst": "LEŻĘ W ŁÓŻKU",
+    "tekst": "LEŻENIE",
     "punkty": 2
    }
   ],
@@ -26297,19 +26189,19 @@
     "punkty": 64
    },
    {
-    "tekst": "ŁÓŻECZKO",
+    "tekst": "ŁÓŻKO MAŁŻEŃSKIE",
     "punkty": 8
    },
    {
-    "tekst": "POŚCIEL",
+    "tekst": "ŁÓŻKO SZPITALNE",
     "punkty": 6
    },
    {
-    "tekst": "NARZUTA",
+    "tekst": "ŚCIELIĆ ŁÓŻKO",
     "punkty": 6
    },
    {
-    "tekst": "WODNE",
+    "tekst": "ŁÓŻKO WODNE",
     "punkty": 4
    },
    {
@@ -26336,7 +26228,7 @@
     "punkty": 10
    },
    {
-    "tekst": "KULĄ",
+    "tekst": "KULĘ",
     "punkty": 3
    }
   ],
@@ -26635,7 +26527,7 @@
     "punkty": 14
    },
    {
-    "tekst": "CO?",
+    "tekst": "POWTÓRZ PROSZĘ",
     "punkty": 6
    }
   ],
@@ -26704,7 +26596,7 @@
     "punkty": 14
    },
    {
-    "tekst": "BYE BYE",
+    "tekst": "PAPA",
     "punkty": 3
    }
   ],
@@ -26834,7 +26726,7 @@
     "punkty": 72
    },
    {
-    "tekst": "NICIOWAĆ",
+    "tekst": "NITKOWAĆ",
     "punkty": 18
    },
    {
@@ -26842,7 +26734,7 @@
     "punkty": 6
    },
    {
-    "tekst": "FLUOR",
+    "tekst": "STOSOWAĆ FLUOR",
     "punkty": 4
    }
   ],
@@ -27326,7 +27218,7 @@
  },
  {
   "id": "fam-pl-0992",
-  "pytanie": "Jakie znaki ostrzegawcze przy skrzyżowaniach możesz zobaczyć podczas jazdy?",
+  "pytanie": "Wymień znak ostrzegawczy, który możesz zobaczyć podczas jazdy",
   "odpowiedzi": [
    {
     "tekst": "PRZEJAZD KOLEJ.",
@@ -27774,7 +27666,7 @@
     "punkty": 28
    },
    {
-    "tekst": "MAŁPA",
+    "tekst": "WÓŁ",
     "punkty": 8
    },
    {
@@ -27885,7 +27777,7 @@
     "punkty": 67
    },
    {
-    "tekst": "KLEPAĆ GĄBKI",
+    "tekst": "PODLEWAĆ KWIATY",
     "punkty": 18
    },
    {
@@ -28435,7 +28327,7 @@
  },
  {
   "id": "fam-pl-1039",
-  "pytanie": "Wymień coś, co ludzie robią dla dreszczyku emocji",
+  "pytanie": "Wymień coś, na czym ludzie jeżdżą dla dreszczyku emocji",
   "odpowiedzi": [
    {
     "tekst": "KOLEJKA GÓRSKA",
@@ -28672,7 +28564,7 @@
     "punkty": 16
    },
    {
-    "tekst": "PIŁKA RĘCZNA",
+    "tekst": "BADMINTON",
     "punkty": 12
    }
   ],
@@ -28737,7 +28629,7 @@
     "punkty": 17
    },
    {
-    "tekst": "DZIECI",
+    "tekst": "KOŁDRĘ",
     "punkty": 13
    }
   ],
@@ -28760,7 +28652,7 @@
     "punkty": 13
    },
    {
-    "tekst": "ZIEMIA",
+    "tekst": "POMARAŃCZA",
     "punkty": 3
    }
   ],
@@ -28940,7 +28832,7 @@
     "punkty": 46
    },
    {
-    "tekst": "PAPIEROWĄ CHUSTĘ",
+    "tekst": "RĘKAW",
     "punkty": 28
    },
    {
@@ -28959,7 +28851,7 @@
     "punkty": 77
    },
    {
-    "tekst": "SKAKANKĘ",
+    "tekst": "REKLAMY",
     "punkty": 7
    },
    {
@@ -29109,7 +29001,7 @@
     "punkty": 39
    },
    {
-    "tekst": "KOPCIUSZEK",
+    "tekst": "ROSZPUNKA",
     "punkty": 16
    },
    {
@@ -29286,7 +29178,7 @@
     "punkty": 40
    },
    {
-    "tekst": "KASĘ",
+    "tekst": "GUMY DO ŻUCIA",
     "punkty": 23
    },
    {
@@ -29878,10 +29770,10 @@
  },
  {
   "id": "fam-pl-1096",
-  "pytanie": "Wymień święto, na które się przebierasz",
+  "pytanie": "Wymień okazję, na którą przebierasz się w kostium",
   "odpowiedzi": [
    {
-    "tekst": "WIELKANOC",
+    "tekst": "HALLOWEEN",
     "punkty": 45
    },
    {
@@ -29889,7 +29781,7 @@
     "punkty": 26
    },
    {
-    "tekst": "ŚWIĘTA",
+    "tekst": "MIKOŁAJKI",
     "punkty": 19
    },
    {
@@ -29935,7 +29827,7 @@
   "pytanie": "Wymień coś o smaku czekoladowym, poza słodyczami",
   "odpowiedzi": [
    {
-    "tekst": "MLECZNA",
+    "tekst": "MLEKO",
     "punkty": 25
    },
    {
@@ -30071,7 +29963,7 @@
     "punkty": 5
    },
    {
-    "tekst": "TRAWA",
+    "tekst": "NOŻYCZKI",
     "punkty": 3
    },
    {
@@ -30117,7 +30009,7 @@
   "pytanie": "Wymień sport, w którym zawodnicy wyglądają groźnie",
   "odpowiedzi": [
    {
-    "tekst": "PIŁKA NOŻNA",
+    "tekst": "FUTBOL AMERYK.",
     "punkty": 53
    },
    {
@@ -30307,7 +30199,7 @@
  },
  {
   "id": "fam-pl-1111",
-  "pytanie": "Wymień coś w domu, co ma drzwiczki",
+  "pytanie": "Wymień coś w domu, co ma drzwi lub drzwiczki",
   "odpowiedzi": [
    {
     "tekst": "SZAFA",
@@ -30392,7 +30284,7 @@
     "punkty": 3
    },
    {
-    "tekst": "SZCZĘKA",
+    "tekst": "SZAFKA",
     "punkty": 3
    }
   ],
@@ -30450,7 +30342,7 @@
     "punkty": 6
    },
    {
-    "tekst": "OKOŃ",
+    "tekst": "DORSZ",
     "punkty": 5
    },
    {
@@ -30608,7 +30500,7 @@
     "punkty": 7
    },
    {
-    "tekst": "Z SŁODYCZAMI",
+    "tekst": "ZE SŁODYCZAMI",
     "punkty": 5
    },
    {
@@ -30631,11 +30523,11 @@
     "punkty": 23
    },
    {
-    "tekst": "MSZĘ",
+    "tekst": "MODLITWA",
     "punkty": 17
    },
    {
-    "tekst": "TELEWIZJĘ",
+    "tekst": "OGLĄDANIE TV",
     "punkty": 12
    },
    {
@@ -30828,7 +30720,7 @@
     "punkty": 13
    },
    {
-    "tekst": "BERKA",
+    "tekst": "BEREK",
     "punkty": 6
    },
    {
@@ -30894,7 +30786,7 @@
     "punkty": 14
    },
    {
-    "tekst": "SKÓRA",
+    "tekst": "IRCHA",
     "punkty": 4
    },
    {
@@ -31099,7 +30991,7 @@
     "punkty": 11
    },
    {
-    "tekst": "SER",
+    "tekst": "IGŁA",
     "punkty": 5
    },
    {
@@ -31122,11 +31014,11 @@
     "punkty": 35
    },
    {
-    "tekst": "MAŁPA",
+    "tekst": "GIBON",
     "punkty": 20
    },
    {
-    "tekst": "PAWIAN",
+    "tekst": "BONOBO",
     "punkty": 4
    },
    {
@@ -31203,7 +31095,7 @@
     "punkty": 54
    },
    {
-    "tekst": "ROZPALAĆ OGNIE",
+    "tekst": "ROZPALAĆ OGNISKO",
     "punkty": 23
    },
    {
@@ -31354,7 +31246,7 @@
     "punkty": 5
    },
    {
-    "tekst": "GRZMOT",
+    "tekst": "DUDNIENIE",
     "punkty": 4
    }
   ],
@@ -31493,7 +31385,7 @@
     "punkty": 4
    },
    {
-    "tekst": "KLUB",
+    "tekst": "OGRÓD",
     "punkty": 3
    }
   ],
@@ -31670,15 +31562,15 @@
     "punkty": 57
    },
    {
-    "tekst": "KIEŁBASKĘ",
+    "tekst": "DŻEM",
     "punkty": 15
    },
    {
-    "tekst": "BOCZEK",
+    "tekst": "TWARÓG",
     "punkty": 11
    },
    {
-    "tekst": "JAJKA",
+    "tekst": "OWOCE",
     "punkty": 8
    },
    {
@@ -31837,7 +31729,7 @@
     "punkty": 6
    },
    {
-    "tekst": "GARNITUR",
+    "tekst": "DRES",
     "punkty": 2
    }
   ],
@@ -31999,7 +31891,7 @@
     "punkty": 19
    },
    {
-    "tekst": "SKLEP",
+    "tekst": "LOTNISKO",
     "punkty": 10
    },
    {
@@ -32142,7 +32034,7 @@
     "punkty": 12
    },
    {
-    "tekst": "ST. BERNARD",
+    "tekst": "BERNARDYN",
     "punkty": 5
    },
    {
@@ -32486,7 +32378,7 @@
     "punkty": 32
    },
    {
-    "tekst": "POKÓJ RODZINNY",
+    "tekst": "ŁAZIENKA",
     "punkty": 13
    },
    {
@@ -32629,7 +32521,7 @@
     "punkty": 23
    },
    {
-    "tekst": "WYKŁADKI",
+    "tekst": "MANKIETY",
     "punkty": 7
    }
   ],
@@ -32714,7 +32606,7 @@
     "punkty": 15
    },
    {
-    "tekst": "PRZEWIJANIE",
+    "tekst": "DO TYŁU",
     "punkty": 11
    },
    {
@@ -32722,7 +32614,7 @@
     "punkty": 10
    },
    {
-    "tekst": "WŁĄCZ",
+    "tekst": "PAUZA",
     "punkty": 8
    }
   ],
@@ -32818,7 +32710,7 @@
   "pytanie": "Wymień coś, co para musi zrobić przed ślubem",
   "odpowiedzi": [
    {
-    "tekst": "BADANIA",
+    "tekst": "NAUKI PRZEDMAŁŻ.",
     "punkty": 56
    },
    {
@@ -32826,7 +32718,7 @@
     "punkty": 37
    },
    {
-    "tekst": "ZAŁOŻYĆ OBRĄCZKI",
+    "tekst": "KUPIĆ OBRĄCZKI",
     "punkty": 2
    }
   ],
@@ -32865,7 +32757,7 @@
  },
  {
   "id": "fam-pl-1201",
-  "pytanie": "Wymień coś, co można przekroczyć",
+  "pytanie": "Wymień coś, co można przekroczyć lub skrzyżować",
   "odpowiedzi": [
    {
     "tekst": "ULICĘ",
@@ -33008,7 +32900,7 @@
  },
  {
   "id": "fam-pl-1206",
-  "pytanie": "Wymień coś, co prosisz kogoś, by podał przy barze",
+  "pytanie": "Wymień coś, o co prosisz, żeby ci podano przy stole w restauracji",
   "odpowiedzi": [
    {
     "tekst": "SÓL",
@@ -33236,7 +33128,7 @@
     "punkty": 7
    },
    {
-    "tekst": "KISZONA KAPUSTA",
+    "tekst": "JAJKA",
     "punkty": 6
    }
   ],
@@ -33448,11 +33340,11 @@
   "pytanie": "Wymień coś, co ludzie robią w parku",
   "odpowiedzi": [
    {
-    "tekst": "PIKNIK",
+    "tekst": "ROBIĄ PIKNIK",
     "punkty": 48
    },
    {
-    "tekst": "SPACER",
+    "tekst": "SPACERUJĄ",
     "punkty": 9
    },
    {
@@ -33684,7 +33576,7 @@
     "punkty": 7
    },
    {
-    "tekst": "UJARZMICIEL",
+    "tekst": "POGROMCA",
     "punkty": 7
    },
    {
@@ -34125,7 +34017,7 @@
  },
  {
   "id": "fam-pl-1245",
-  "pytanie": "Wymień coś, do czego kupna żona naciska na męża",
+  "pytanie": "Wymień coś, do kupienia czego żona namawia męża",
   "odpowiedzi": [
    {
     "tekst": "SAMOCHÓD",
@@ -34183,7 +34075,7 @@
  },
  {
   "id": "fam-pl-1247",
-  "pytanie": "Wymień jedną z rubryk w czeku",
+  "pytanie": "Wymień jedno z pól w formularzu przelewu",
   "odpowiedzi": [
    {
     "tekst": "DATA",
@@ -34198,7 +34090,7 @@
     "punkty": 25
    },
    {
-    "tekst": "PODPIS",
+    "tekst": "TYTUŁ",
     "punkty": 21
    }
   ],
@@ -34244,7 +34136,7 @@
     "punkty": 32
    },
    {
-    "tekst": "SURMIK",
+    "tekst": "ŚWISTAK",
     "punkty": 27
    },
    {
@@ -34306,11 +34198,11 @@
     "punkty": 31
    },
    {
-    "tekst": "GRILL",
+    "tekst": "RUSZT",
     "punkty": 19
    },
    {
-    "tekst": "STEKI",
+    "tekst": "SZCZYPCE",
     "punkty": 8
    },
    {
@@ -34356,7 +34248,7 @@
   "pytanie": "Wymień pamiątkę ze szkolnych czasów",
   "odpowiedzi": [
    {
-    "tekst": "BILET",
+    "tekst": "ZDJĘCIE KLASOWE",
     "punkty": 24
    },
    {
@@ -34364,7 +34256,7 @@
     "punkty": 10
    },
    {
-    "tekst": "PIERŚCIONKĘ",
+    "tekst": "ŚWIADECTWO",
     "punkty": 8
    },
    {
@@ -34437,15 +34329,15 @@
   "pytanie": "Wymień napój robiony z lodów",
   "odpowiedzi": [
    {
-    "tekst": "SHAKE",
+    "tekst": "KOKTAJL MLECZNY",
     "punkty": 33
    },
    {
-    "tekst": "KOKTAJL",
+    "tekst": "MROŻONA KAWA",
     "punkty": 26
    },
    {
-    "tekst": "MLECZNY",
+    "tekst": "FRAPPE",
     "punkty": 26
    },
    {
@@ -34468,7 +34360,7 @@
     "punkty": 26
    },
    {
-    "tekst": "WĄGRZ",
+    "tekst": "WĘGORZ",
     "punkty": 24
    },
    {
@@ -34542,7 +34434,7 @@
  },
  {
   "id": "fam-pl-1260",
-  "pytanie": "Wymień coś, co można wymienić na nowe struny",
+  "pytanie": "Wymień coś, w czym wymienia się struny",
   "odpowiedzi": [
    {
     "tekst": "RAKIETĘ",
@@ -34553,15 +34445,15 @@
     "punkty": 36
    },
    {
-    "tekst": "KORALIKI",
+    "tekst": "WIOLONCZELĘ",
     "punkty": 7
    },
    {
-    "tekst": "NASZYJNIK",
+    "tekst": "HARFĘ",
     "punkty": 6
    },
    {
-    "tekst": "PERŁY",
+    "tekst": "KONTRABAS",
     "punkty": 6
    },
    {
@@ -34623,7 +34515,7 @@
     "punkty": 7
    },
    {
-    "tekst": "PLAKIETKĘ",
+    "tekst": "NIEŚMIERTELNIK",
     "punkty": 7
    }
   ],
@@ -35462,7 +35354,7 @@
     "punkty": 3
    },
    {
-    "tekst": "SER",
+    "tekst": "OBIEKTYW",
     "punkty": 2
    },
    {
@@ -35493,7 +35385,7 @@
     "punkty": 12
    },
    {
-    "tekst": "PAŁECZKI",
+    "tekst": "PALUSZKI",
     "punkty": 10
    },
    {
@@ -35852,7 +35744,7 @@
     "punkty": 21
    },
    {
-    "tekst": "ODŻYWKĘ",
+    "tekst": "NASIONA",
     "punkty": 19
    },
    {
@@ -35864,7 +35756,7 @@
     "punkty": 3
    },
    {
-    "tekst": "DOSŁONKI",
+    "tekst": "OSŁONKI",
     "punkty": 2
    }
   ],
@@ -36300,7 +36192,7 @@
     "punkty": 51
    },
    {
-    "tekst": "BIAŁY",
+    "tekst": "FETA",
     "punkty": 13
    },
    {
@@ -36331,7 +36223,7 @@
     "punkty": 31
    },
    {
-    "tekst": "PAŁECZKI",
+    "tekst": "PALUSZKI",
     "punkty": 11
    },
    {
@@ -36792,7 +36684,7 @@
  },
  {
   "id": "fam-pl-1338",
-  "pytanie": "Wymień coś, co ludzie stawiają na podwórku",
+  "pytanie": "Wymień coś, co ludzie mają na podwórku",
   "odpowiedzi": [
    {
     "tekst": "BASEN",
@@ -36838,7 +36730,7 @@
     "punkty": 10
    },
    {
-    "tekst": "RENA",
+    "tekst": "REN",
     "punkty": 4
    },
    {
@@ -36869,7 +36761,7 @@
     "punkty": 19
    },
    {
-    "tekst": "LIZE",
+    "tekst": "LIŻE",
     "punkty": 9
    },
    {
@@ -37066,33 +36958,6 @@
   "dodano": 1796419703609
  },
  {
-  "id": "fam-pl-1347",
-  "pytanie": "Wymień inne słowo na \"autostradę\"",
-  "odpowiedzi": [
-   {
-    "tekst": "AUTOSTRADA",
-    "punkty": 46
-   },
-   {
-    "tekst": "DROGA",
-    "punkty": 23
-   },
-   {
-    "tekst": "EKSPRESÓWKA",
-    "punkty": 12
-   },
-   {
-    "tekst": "TRASA",
-    "punkty": 10
-   },
-   {
-    "tekst": "SZOSA",
-    "punkty": 3
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
   "id": "fam-pl-1348",
   "pytanie": "Wymień domowy obowiązek, przy którym większość mężów odmawia pomocy",
   "odpowiedzi": [
@@ -37117,7 +36982,7 @@
     "punkty": 8
    },
    {
-    "tekst": "ŁAZIENKI",
+    "tekst": "MYCIE ŁAZIENKI",
     "punkty": 5
    }
   ],
@@ -37353,11 +37218,11 @@
     "punkty": 20
    },
    {
-    "tekst": "KAPELUSZ",
+    "tekst": "KOWBOJSKI",
     "punkty": 17
    },
    {
-    "tekst": "CZAPKA",
+    "tekst": "PANAMA",
     "punkty": 7
    },
    {
@@ -37430,11 +37295,11 @@
     "punkty": 23
    },
    {
-    "tekst": "PIKNIK",
+    "tekst": "ROBIĘ PIKNIK",
     "punkty": 10
    },
    {
-    "tekst": "PLAŻA",
+    "tekst": "IDĘ NA PLAŻĘ",
     "punkty": 4
    },
    {
@@ -37442,7 +37307,7 @@
     "punkty": 3
    },
    {
-    "tekst": "SPACER",
+    "tekst": "SPACERUJĘ",
     "punkty": 2
    }
   ],
@@ -37731,7 +37596,7 @@
     "punkty": 30
    },
    {
-    "tekst": "CUKIER",
+    "tekst": "TWARZ",
     "punkty": 21
    },
    {
@@ -37739,7 +37604,7 @@
     "punkty": 17
    },
    {
-    "tekst": "MLEKO",
+    "tekst": "POLICZKI",
     "punkty": 15
    },
    {
@@ -37747,7 +37612,7 @@
     "punkty": 13
    },
    {
-    "tekst": "JAJKA",
+    "tekst": "CZOŁO",
     "punkty": 2
    }
   ],
@@ -37839,7 +37704,7 @@
   "pytanie": "Wymień zwierzę, którego nazwa ma trzy litery",
   "odpowiedzi": [
    {
-    "tekst": "PIES",
+    "tekst": "KOŃ",
     "punkty": 45
    },
    {
@@ -37911,37 +37776,6 @@
    {
     "tekst": "ŚNIADANIE",
     "punkty": 6
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
-  "id": "fam-pl-1377",
-  "pytanie": "Wymień rodzaj kokardy lub łuku",
-  "odpowiedzi": [
-   {
-    "tekst": "MUSZKA",
-    "punkty": 34
-   },
-   {
-    "tekst": "ŁUK",
-    "punkty": 17
-   },
-   {
-    "tekst": "KUSZA",
-    "punkty": 11
-   },
-   {
-    "tekst": "KOKARDKA",
-    "punkty": 10
-   },
-   {
-    "tekst": "TĘCZA",
-    "punkty": 8
-   },
-   {
-    "tekst": "SMYCZEK",
-    "punkty": 5
    }
   ],
   "dodano": 1796419703609
@@ -38072,7 +37906,7 @@
  },
  {
   "id": "fam-pl-1382",
-  "pytanie": "Wymień coś, co sypie się do owsianki",
+  "pytanie": "Wymień coś, co dodaje się do owsianki",
   "odpowiedzi": [
    {
     "tekst": "CUKIER",
@@ -38110,7 +37944,7 @@
     "punkty": 13
    },
    {
-    "tekst": "PODKOWY",
+    "tekst": "KOMETKĘ",
     "punkty": 10
    },
    {
@@ -38183,7 +38017,7 @@
     "punkty": 24
    },
    {
-    "tekst": "WEJŚCIE",
+    "tekst": "PASUJĘ",
     "punkty": 21
    },
    {
@@ -38225,37 +38059,6 @@
   "dodano": 1796419703609
  },
  {
-  "id": "fam-pl-1388",
-  "pytanie": "Wymień miesiąc, w którym wychodzą nowe samochody",
-  "odpowiedzi": [
-   {
-    "tekst": "WRZESIEŃ",
-    "punkty": 52
-   },
-   {
-    "tekst": "PAŹDZIERNIK",
-    "punkty": 33
-   },
-   {
-    "tekst": "LISTOPAD",
-    "punkty": 5
-   },
-   {
-    "tekst": "SIERPIEŃ",
-    "punkty": 3
-   },
-   {
-    "tekst": "KWIECIEŃ",
-    "punkty": 2
-   },
-   {
-    "tekst": "STYCZEŃ",
-    "punkty": 2
-   }
-  ],
-  "dodano": 1796419703609
- },
- {
   "id": "fam-pl-1389",
   "pytanie": "Wymień stanowisko, które widać w napisach końcowych filmu",
   "odpowiedzi": [
@@ -38272,11 +38075,11 @@
     "punkty": 6
    },
    {
-    "tekst": "ŚWIETLNIK",
+    "tekst": "OŚWIETLENIOWIEC",
     "punkty": 5
    },
    {
-    "tekst": "MAKIJAŻ",
+    "tekst": "CHARAKTERYZATOR",
     "punkty": 4
    },
    {
@@ -38381,7 +38184,7 @@
  },
  {
   "id": "fam-pl-1393",
-  "pytanie": "Wymień coś, co robisz z jabłkiem",
+  "pytanie": "Wymień coś, co ludzie robią z jabłkami",
   "odpowiedzi": [
    {
     "tekst": "JEDZĄ",
@@ -38852,15 +38655,15 @@
     "punkty": 26
    },
    {
-    "tekst": "WŁOSKIE",
+    "tekst": "LASKOWE",
     "punkty": 21
    },
    {
-    "tekst": "ORZECHOWE",
+    "tekst": "ARACHIDOWE",
     "punkty": 21
    },
    {
-    "tekst": "KLONOWE",
+    "tekst": "NUTELLA",
     "punkty": 16
    },
    {
@@ -38868,7 +38671,7 @@
     "punkty": 6
    },
    {
-    "tekst": "LAWENDOWE",
+    "tekst": "KOKOSOWE",
     "punkty": 5
    }
   ],
@@ -38953,7 +38756,7 @@
     "punkty": 7
    },
    {
-    "tekst": "ORTOGRAFIA",
+    "tekst": "MUZYKA",
     "punkty": 7
    },
    {
@@ -38992,7 +38795,7 @@
  },
  {
   "id": "fam-pl-1414",
-  "pytanie": "Wymień organizację harcerską",
+  "pytanie": "Wymień grupę lub pion w harcerstwie",
   "odpowiedzi": [
    {
     "tekst": "HARCERZE",
@@ -39019,7 +38822,7 @@
  },
  {
   "id": "fam-pl-1415",
-  "pytanie": "Wymień coś, co ma rogi",
+  "pytanie": "Wymień coś, co ma narożniki",
   "odpowiedzi": [
    {
     "tekst": "POKÓJ",
@@ -39173,7 +38976,7 @@
     "punkty": 15
    },
    {
-    "tekst": "ELA",
+    "tekst": "ELIZA",
     "punkty": 12
    },
    {
@@ -39239,7 +39042,7 @@
  },
  {
   "id": "fam-pl-1423",
-  "pytanie": "Wymień owoc, który wysyła klub \"owoc miesiąca\"",
+  "pytanie": "Wymień owoc, który często dostaje się w świątecznej paczce",
   "odpowiedzi": [
    {
     "tekst": "POMARAŃCZE",
@@ -39772,7 +39575,7 @@
     "punkty": 15
    },
    {
-    "tekst": "DLA MAJSTRÓW",
+    "tekst": "PLASTELINĘ",
     "punkty": 8
    }
   ],
@@ -40007,7 +39810,7 @@
     "punkty": 41
    },
    {
-    "tekst": "GRILL",
+    "tekst": "ATRAPA",
     "punkty": 10
    },
    {
@@ -40095,7 +39898,7 @@
   "pytanie": "Wymień dział gazety, który ludzie czytają najpierw",
   "odpowiedzi": [
    {
-    "tekst": "KOMIKSY",
+    "tekst": "PROGRAM TV",
     "punkty": 34
    },
    {
@@ -40188,11 +39991,11 @@
   "pytanie": "Wymień jedzenie, które smakuje z goframi",
   "odpowiedzi": [
    {
-    "tekst": "BOCZEK",
+    "tekst": "BITA ŚMIETANA",
     "punkty": 32
    },
    {
-    "tekst": "KIEŁBASKI",
+    "tekst": "CUKIER PUDER",
     "punkty": 31
    },
    {
@@ -40208,7 +40011,7 @@
     "punkty": 6
    },
    {
-    "tekst": "JAJKA",
+    "tekst": "NUTELLA",
     "punkty": 5
    }
   ],
@@ -40591,7 +40394,7 @@
     "punkty": 6
    },
    {
-    "tekst": "KARTĘ",
+    "tekst": "RACHUNKI",
     "punkty": 5
    },
    {
@@ -40599,7 +40402,7 @@
     "punkty": 3
    },
    {
-    "tekst": "WEZWANIE",
+    "tekst": "DOKUMENTY",
     "punkty": 2
    }
   ],

@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  IconButton,
   List,
   ListItem,
   ListItemButton,
@@ -28,9 +29,22 @@ import {
   AttachMoney as MoneyIcon,
   Person as PersonIcon,
   CheckCircle as CheckCircleIcon,
+  Close as CloseIcon,
+  Edit as EditIcon,
 } from '@mui/icons-material';
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
+
+// Wakacyjna szata strony: morze, piasek i sloneczny akcent (lokalnie nadpisuje zmienne motywu).
+const SUMMER_VARS = {
+  '--primary': '#0e8fa8',
+  '--primary-dark': '#0a5f73',
+  '--secondary': '#0e8fa8',
+  '--secondary-dark': '#0a5f73',
+  '--gold': '#ffb703',
+  '--accent-rgb': '255,183,3',
+};
+const SUMMER_BG = 'linear-gradient(135deg, #fff4d6 0%, #d9f4f7 100%)';
 
 // Component to handle individual Airbnb embed (same approach as EmbedTestPage)
 const AirbnbEmbed = ({ embedCode, id }) => {
@@ -301,7 +315,7 @@ const WakacjePage = () => {
   return (
       <Container maxWidth="lg" className="py-8 relative z-20">
         <Box className="flex justify-center items-center min-h-screen">
-          <CircularProgress size={60} className="text-red-500" />
+          <CircularProgress size={60} sx={{ color: '#ffb703' }} />
         </Box>
       </Container>
     );
@@ -313,28 +327,37 @@ const WakacjePage = () => {
   const filteredObjects = selectedCountry === 'wszystkie' ? objects : objects.filter(obj => (obj.country || 'Inny') === selectedCountry);
 
   return (
-    <Container maxWidth="lg" className="py-8 relative z-20">
+    <Container maxWidth="lg" className="py-8 relative z-20" style={SUMMER_VARS}>
       <Paper
         elevation={10}
-        className="p-8 bg-gradient-to-br from-red-50 to-green-50 border-4 border-red-300 rounded-3xl shadow-2xl mb-8"
-        style={{
-          background: 'linear-gradient(135deg, #fff5f5 0%, #f0fff4 100%)',
-          border: '4px solid #C8102E',
+        className="p-8 rounded-3xl shadow-2xl mb-8"
+        sx={{
+          background: `${SUMMER_BG} !important`,
+          border: '4px solid #0e8fa8 !important',
+          textAlign: 'center',
         }}
       >
         <Typography
           variant="h3"
-          className="mb-4 font-bold text-center text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-green-600"
-          style={{
-            fontFamily: "'Comic Sans MS', cursive",
-            textShadow: '2px 2px 4px rgba(0,0,0,0.1)',
-          }}
+          className="mb-4 font-bold text-center"
+          sx={{ color: '#0a5f73', fontSize: { xs: '1.8rem', md: '3rem' } }}
         >
-          🏖️ Wakacje - Głosowanie na obiekty Airbnb 🏖️
+          ☀️ Wakacje 🏖️
+        </Typography>
+        <Typography variant="h6" sx={{ color: '#0a5f73', fontWeight: 600, mb: 1 }}>
+          Głosowanie na obiekty Airbnb
         </Typography>
         <Typography variant="body1" className="text-center text-gray-600 mb-4">
           Wybierz obiekty, które Ci się podobają. Możesz głosować na kilka obiektów!
         </Typography>
+        <Chip
+          icon={<PersonIcon />}
+          deleteIcon={<EditIcon />}
+          label={selectedVoterName ? `Głosujesz jako: ${selectedVoterName}` : 'Wybierz swoje imię'}
+          onClick={() => setShowVoterDialog(true)}
+          onDelete={() => setShowVoterDialog(true)}
+          sx={{ mt: 1, bgcolor: '#0e8fa8', color: '#fff', fontWeight: 600, '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: '#fff' } }}
+        />
       </Paper>
 
             {/* Country Filter */}
@@ -343,7 +366,7 @@ const WakacjePage = () => {
           <Button
             variant={selectedCountry === 'wszystkie' ? 'contained' : 'outlined'}
             onClick={() => setSelectedCountry('wszystkie')}
-            className={selectedCountry === 'wszystkie' ? 'bg-blue-600' : ''}
+            sx={{ borderColor: '#0e8fa8', color: selectedCountry === 'wszystkie' ? '#fff' : '#0a5f73', bgcolor: selectedCountry === 'wszystkie' ? '#0e8fa8' : 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: selectedCountry === 'wszystkie' ? '#0a5f73' : '#fff' } }}
           >
             Wszystkie
           </Button>
@@ -352,7 +375,7 @@ const WakacjePage = () => {
               key={country}
               variant={selectedCountry === country ? 'contained' : 'outlined'}
               onClick={() => setSelectedCountry(country)}
-              className={selectedCountry === country ? 'bg-blue-600' : ''}
+              sx={{ borderColor: '#0e8fa8', color: selectedCountry === country ? '#fff' : '#0a5f73', bgcolor: selectedCountry === country ? '#0e8fa8' : 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: selectedCountry === country ? '#0a5f73' : '#fff' } }}
             >
               {country}
             </Button>
@@ -380,10 +403,11 @@ const WakacjePage = () => {
               <Grid item xs={12} md={6} lg={4} key={obj.id}>
                 <Card
                   elevation={8}
-                  className="h-full flex flex-col bg-white border-2 border-gray-200 rounded-2xl hover:shadow-xl transition-shadow overflow-hidden"
+                  className="h-full flex flex-col rounded-2xl hover:shadow-xl transition-shadow overflow-hidden"
+                  sx={{ border: '2px solid rgba(14,143,168,0.45)' }}
                 >
                   {obj.embedCode && (
-                    <Box sx={{ padding: '8px', backgroundColor: '#f5f5f5' }}>
+                    <Box sx={{ padding: '8px', backgroundColor: '#e6f6f8' }}>
                       <AirbnbEmbed 
                         embedCode={obj.embedCode} 
                         id={obj.id}
@@ -467,7 +491,7 @@ const WakacjePage = () => {
                           startIcon={<ThumbUpIcon />}
                           onClick={() => handleVote(obj.id)}
                           disabled={isVoting || !selectedVoterName}
-                          className="bg-blue-600"
+                          sx={{ bgcolor: '#0e8fa8', '&:hover': { bgcolor: '#0a5f73' } }}
                         >
                           {isVoting ? 'Głosowanie...' : 'Głosuj'}
                         </Button>
@@ -490,11 +514,18 @@ const WakacjePage = () => {
       )}
 
       {/* Voter Selection Dialog */}
-      <Dialog open={showVoterDialog} onClose={() => {}} maxWidth="sm" fullWidth>
-        <DialogTitle>
-          <Typography variant="h6" className="font-bold">
-            Wybierz swoje imię
+      <Dialog open={showVoterDialog} onClose={() => setShowVoterDialog(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ pr: 6, bgcolor: '#d9f4f7' }}>
+          <Typography variant="h6" component="span" className="font-bold" sx={{ color: '#0a5f73' }}>
+            ☀️ Wybierz swoje imię
           </Typography>
+          <IconButton
+            aria-label="Zamknij"
+            onClick={() => setShowVoterDialog(false)}
+            sx={{ position: 'absolute', right: 8, top: 8 }}
+          >
+            <CloseIcon />
+          </IconButton>
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" className="mb-3 text-gray-600">
@@ -516,6 +547,11 @@ const WakacjePage = () => {
             </List>
           )}
         </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowVoterDialog(false)} sx={{ color: '#0a5f73' }}>
+            Zamknij
+          </Button>
+        </DialogActions>
       </Dialog>
 
       <Snackbar
