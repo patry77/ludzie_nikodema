@@ -6,6 +6,19 @@ import { uploadMediaFile } from '../quiz/quizApi';
 const API_URL = process.env.REACT_APP_API_URL || '/api';
 const MAX_FILES = 6;
 
+// Pola na ciemnym, szklanym tle: jasny tekst i obramowanie w kolorze akcentu motywu
+const fieldSx = {
+  '& .MuiInputBase-root': { color: 'var(--ink)', background: 'rgba(255,255,255,0.08)', borderRadius: '12px' },
+  '& .MuiInputLabel-root': { color: 'var(--ink-dim)' },
+  '& .MuiInputLabel-root.Mui-focused': { color: 'var(--gold)' },
+  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(var(--accent-rgb), 0.55)' },
+  '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--gold)' },
+  '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--gold)', borderWidth: 2 },
+  '& .MuiSelect-icon': { color: 'var(--ink)' },
+  '& .MuiFormHelperText-root': { color: 'var(--ink-dim)' },
+  '& input::placeholder, & textarea::placeholder': { color: 'var(--ink-dim)', opacity: 1 },
+};
+
 export const SUGGESTION_TYPES = [
   { value: 'gra', label: '🎮 Pomysł na grę / teleturniej' },
   { value: 'pytanie', label: '❓ Pomysł na pytania / kategorię' },
@@ -85,7 +98,7 @@ const PropozycjePage = () => {
           Masz pomysł na grę, pytania, zmianę na stronie albo cokolwiek innego? Wpisz go tutaj – przeczytamy!
         </Typography>
         <Box component="form" onSubmit={submit} noValidate sx={{ display: 'grid', gap: 2 }}>
-          <TextField select label="Czego dotyczy pomysł?" value={typ} onChange={(e) => setTyp(e.target.value)} fullWidth>
+          <TextField select label="Czego dotyczy pomysł?" value={typ} onChange={(e) => setTyp(e.target.value)} fullWidth sx={fieldSx}>
             {SUGGESTION_TYPES.map((t) => (
               <MenuItem key={t.value} value={t.value}>{t.label}</MenuItem>
             ))}
@@ -97,6 +110,7 @@ const PropozycjePage = () => {
             multiline
             minRows={5}
             fullWidth
+            sx={fieldSx}
           />
           <Box>
             <input ref={fileInput} type="file" hidden multiple accept="image/*,video/mp4,video/webm" onChange={onFiles} aria-label="Dodaj zdjęcie lub film" />
@@ -117,7 +131,7 @@ const PropozycjePage = () => {
               </Box>
             )}
           </Box>
-          <TextField label="Podpis (opcjonalnie)" value={autor} onChange={(e) => setAutor(e.target.value)} fullWidth inputProps={{ maxLength: 40 }} />
+          <TextField label="Podpis (opcjonalnie)" value={autor} onChange={(e) => setAutor(e.target.value)} fullWidth sx={fieldSx} inputProps={{ maxLength: 40 }} />
           {error && <Alert severity="error">{error}</Alert>}
           {sent > 0 && !error && <Alert severity="success">Dzięki! Propozycja wysłana. Możesz dodać kolejną.</Alert>}
           <Button
