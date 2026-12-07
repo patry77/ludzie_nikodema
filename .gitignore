@@ -9,4 +9,7 @@ backend/data/people.json
 
 # dane robocze aplikacji (glosy, menu, itp.)
 backend/data/
+# wiki: klucz szyfrujacy i konta/sesje (juz objete backend/data/, zostawione jawnie)
+backend/data/.wiki-key
+backend/data/wiki-*.json
 *.bak

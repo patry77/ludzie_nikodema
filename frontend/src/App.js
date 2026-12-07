@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import CssBaseline from '@mui/material/CssBaseline';
 import { SiteThemeProvider } from './ThemeContext';
@@ -7,7 +7,6 @@ import PersonPage from './components/PersonPage';
 import AdminPage from './components/AdminPage';
 import MenuPage from './components/MenuPage';
 import TVMenuPage from './components/TVMenuPage';
-import WikiPage from './components/WikiPage';
 import WakacjePage from './components/WakacjePage';
 import PropozycjePage from './components/PropozycjePage';
 import EmbedTestPage from './components/EmbedTestPage';
@@ -21,8 +20,11 @@ import Background from './components/Background';
 import PageTitle from './components/PageTitle';
 import InstallPrompt from './components/InstallPrompt';
 
+// Wiki (markdown, edytor) ladowana osobno, zeby nie powiekszac glownego pakietu
+const WikiApp = lazy(() => import('./wiki/WikiApp'));
+
 // Strony ze starym, jasnym wygladem dostaja delikatniejsze naroza (patrz index.css)
-const LEGACY_PATHS = ['/admin',  '/wiki', '/embedtest'];
+const LEGACY_PATHS = ['/admin', '/embedtest'];
 
 const Shell = () => {
   const { pathname } = useLocation();
@@ -53,7 +55,7 @@ const Shell = () => {
           <Route path="/teleturniej/gra/:code/prowadzacy" element={<HostPage />} />
           <Route path="/teleturniej/gra/:code/test" element={<TestConsolePage />} />
           <Route path="/archiwum" element={<ArchivePage />} />
-          <Route path="/wiki" element={<WikiPage />} />
+          <Route path="/wiki/*" element={<Suspense fallback={null}><WikiApp /></Suspense>} />
           <Route path="/wakacje" element={<WakacjePage />} />
           <Route path="/propozycje" element={<PropozycjePage />} />
           <Route path="/embedtest" element={<EmbedTestPage />} />

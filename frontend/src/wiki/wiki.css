@@ -1,0 +1,139 @@
+/* Wiki: tresc markdown, diff i edytor. Kolory wylacznie ze zmiennych motywu. */
+
+.wiki-md {
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 1.02rem;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.wiki-md > :first-child { margin-top: 0; }
+.wiki-md h1, .wiki-md h2, .wiki-md h3, .wiki-md h4, .wiki-md h5, .wiki-md h6 {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  line-height: 1.25;
+  margin: 1.6em 0 0.6em;
+  scroll-margin-top: 96px;
+}
+.wiki-md h1 { font-size: 1.9rem; }
+.wiki-md h2 { font-size: 1.55rem; padding-bottom: 0.25em; border-bottom: 1px solid rgba(var(--accent-rgb), 0.3); }
+.wiki-md h3 { font-size: 1.25rem; }
+.wiki-md h4, .wiki-md h5, .wiki-md h6 { font-size: 1.05rem; }
+.wiki-md p, .wiki-md ul, .wiki-md ol, .wiki-md blockquote, .wiki-md pre, .wiki-md .wiki-table-wrap { margin: 0 0 1em; }
+.wiki-md ul, .wiki-md ol { padding-left: 1.6em; }
+.wiki-md ul { list-style: disc; }
+.wiki-md ol { list-style: decimal; }
+.wiki-md ul ul { list-style: circle; }
+.wiki-md li { margin: 0.2em 0; }
+.wiki-md li::marker { color: var(--gold); }
+.wiki-md li.task-list-item { list-style: none; margin-left: -1.4em; }
+.wiki-md li.task-list-item input { accent-color: var(--gold); margin-right: 0.5em; transform: translateY(1px); }
+.wiki-md a, .wiki-link { color: var(--gold); text-decoration: underline; text-decoration-color: rgba(var(--accent-rgb), 0.45); text-underline-offset: 3px; }
+.wiki-md a:hover { color: var(--gold-light); text-decoration-color: currentColor; }
+.wiki-md a.wiki-redlink, .wiki-redlink {
+  color: color-mix(in srgb, var(--primary-light) 50%, white);
+  text-decoration: underline dashed;
+  text-decoration-color: color-mix(in srgb, var(--primary-light) 70%, transparent);
+}
+.wiki-md a.wiki-external::after { content: ' ↗'; font-size: 0.8em; color: var(--ink-dim); }
+.wiki-md blockquote {
+  border-left: 4px solid var(--gold);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.6em 1em;
+  border-radius: 0 12px 12px 0;
+  color: var(--ink);
+}
+.wiki-md blockquote > :last-child { margin-bottom: 0; }
+.wiki-md code {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(var(--accent-rgb), 0.2);
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  font-size: 0.9em;
+  color: var(--gold-light);
+}
+.wiki-md pre {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  border-radius: 12px;
+  padding: 0.9em 1.1em;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.wiki-md pre code { background: none; border: 0; padding: 0; color: var(--ink); font-size: 0.88em; }
+.wiki-md hr { border: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); margin: 1.8em 0; }
+.wiki-md img { max-width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.25); }
+.wiki-md .wiki-table-wrap { overflow-x: auto; }
+.wiki-md table { border-collapse: collapse; min-width: 50%; }
+.wiki-md th, .wiki-md td { border: 1px solid rgba(var(--accent-rgb), 0.3); padding: 0.45em 0.8em; text-align: left; vertical-align: top; }
+.wiki-md th { background: rgba(var(--accent-rgb), 0.14); color: var(--gold-light); font-weight: 700; }
+.wiki-md tr:nth-child(even) td { background: rgba(255, 255, 255, 0.03); }
+.wiki-md del { color: var(--ink-dim); }
+
+/* Spis tresci */
+.wiki-toc a { color: var(--ink); text-decoration: none; display: block; padding: 2px 0; border-radius: 6px; }
+.wiki-toc a:hover { color: var(--gold-light); text-decoration: underline; }
+
+/* Diff */
+.wiki-diff {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-size: 0.85rem;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 70vh;
+  background: rgba(0, 0, 0, 0.3);
+}
+.wiki-diff-row { display: grid; grid-template-columns: 3.2em 3.2em 1fr; min-width: max-content; }
+.wiki-diff-row .no { color: var(--ink-dim); text-align: right; padding: 0 0.5em; user-select: none; border-right: 1px solid rgba(255, 255, 255, 0.08); }
+.wiki-diff-row .txt { white-space: pre-wrap; padding: 0 0.6em; color: var(--ink); min-width: 0; }
+.wiki-diff-row .sign { display: inline-block; width: 1.2em; font-weight: 700; user-select: none; }
+.wiki-diff-row.add { background: color-mix(in srgb, var(--secondary) 45%, transparent); }
+.wiki-diff-row.add .sign { color: var(--gold-light); }
+.wiki-diff-row.del { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+.wiki-diff-row.del .txt { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); }
+.wiki-diff-row.skip .txt { color: var(--ink-dim); font-style: italic; background: rgba(255, 255, 255, 0.04); }
+.wiki-diff-legend { padding: 1px 8px; border-radius: 6px; color: var(--ink); }
+.wiki-diff-legend.add { background: color-mix(in srgb, var(--secondary) 45%, transparent); }
+.wiki-diff-legend.del { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+
+.wiki-textbtn {
+  background: none;
+  border: 0;
+  color: var(--gold);
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wiki-textbtn:hover { color: var(--gold-light); }
+
+/* Edytor */
+.wiki-editor-area {
+  width: 100%;
+  min-height: 55vh;
+  resize: vertical;
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  border-radius: 12px;
+  padding: 12px 14px;
+  outline: none;
+  tab-size: 2;
+}
+.wiki-editor-area { scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), 0.45) transparent; }
+.wiki-editor-area:focus { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.wiki-editor-area::placeholder { color: var(--ink-dim); }
+.wiki-editor-area.dragging { border-style: dashed; border-color: var(--gold); background: rgba(var(--accent-rgb), 0.08); }
+
+.wiki-snippet mark { background: rgba(var(--accent-rgb), 0.35); color: var(--ink); border-radius: 3px; padding: 0 2px; }
+
+/* Widoczny fokus z klawiatury */
+.wiki-root a:focus-visible, .wiki-root button:focus-visible, .wiki-textbtn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}

@@ -1,0 +1,109 @@
+// Klient API wiki: zawsze ciasteczko sesji (same-origin), naglowek X-Wiki-Client przy zapisach.
+// Zadnych hasel ani tokenow w localStorage/sessionStorage - sesja zyje tylko w ciasteczku HttpOnly.
+
+const API_URL = process.env.REACT_APP_API_URL || '/api';
+export const WIKI_API = `${API_URL}/wiki`;
+
+export class ApiError extends Error {
+  constructor(message, status, data) {
+    super(message);
+    this.status = status;
+    this.data = data || {};
+    this.code = this.data.code;
+  }
+}
+
+// Wywolywane przy 401 (ustawia je WikiAuthProvider) - pokazuje modal "Sesja wygasla"
+let unauthorizedHandler = null;
+export const setUnauthorizedHandler = (fn) => {
+  unauthorizedHandler = fn;
+};
+
+const retryText = (res, data) => {
+  const sec = Number(data.retryAfter || res.headers.get('Retry-After'));
+  return Number.isFinite(sec) && sec > 0 ? `Za dużo prób. Spróbuj za ${Math.ceil(sec)} s.` : 'Za dużo prób. Spróbuj za chwilę.';
+};
+
+/**
+ * api('/pages/start') -> dane JSON albo wyjatek ApiError.
+ * opts: { method, body (obiekt -> JSON), raw (Blob/File wysylany bez zmian), auth: false (nie zglaszaj 401 jako wygasniecia) }
+ */
+export async function api(path, opts = {}) {
+  const method = (opts.method || 'GET').toUpperCase();
+  const headers = {};
+  if (method !== 'GET') headers['X-Wiki-Client'] = '1';
+  let body;
+  if (opts.raw) {
+    body = opts.raw;
+    headers['Content-Type'] = opts.raw.type || 'application/octet-stream';
+  } else if (opts.body !== undefined) {
+    body = JSON.stringify(opts.body);
+    headers['Content-Type'] = 'application/json';
+  }
+  let res;
+  try {
+    res = await fetch(`${WIKI_API}${path}`, { method, headers, body, credentials: 'same-origin', signal: opts.signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw new ApiError('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.', 0);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  if (res.status === 401 && opts.auth !== false && unauthorizedHandler) unauthorizedHandler();
+  let message = data.error || `Błąd serwera (${res.status})`;
+  if (res.status === 429) message = retryText(res, data);
+  if (res.status === 413) message = 'Plik lub treść jest za duża.';
+  throw new ApiError(message, res.status, data);
+}
+
+// Slug z tytulu - identyczne zachowanie jak backendowe slugify (markdownLinks.js):
+// male litery, polskie znaki -> ASCII, wszystko poza [a-z0-9] -> '-', max 80 znakow.
+// "Zażółć gęślą jaźń" -> "zazolc-gesla-jazn"
+const PL = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z' };
+export function slugify(title) {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/[ąćęłńóśźż]/g, (c) => PL[c])
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+}
+
+// Porownywanie bez wielkosci liter i polskich znakow (wyszukiwanie w podpowiedziach)
+export const fold = (s) => slugify(s).replace(/-/g, ' ');
+
+export const pagePath = (slug) => `/wiki/strona/${encodeURIComponent(slug)}`;
+export const categoryPath = (name) => `/wiki/kategoria/${encodeURIComponent(name)}`;
+
+export const fmtDate = (iso) => {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' });
+  } catch (e) {
+    return '';
+  }
+};
+
+export const userName = (u) => (u && (u.name || u.displayName || u.username)) || 'ktoś';
+
+export const KIND_LABELS = {
+  create: 'utworzenie',
+  edit: 'edycja',
+  restore: 'przywrócenie wersji',
+  rename: 'zmiana nazwy',
+  delete: 'usunięcie',
+  undelete: 'przywrócenie z kosza',
+};
+
+// Wgrywanie obrazu: surowe bajty w ciele zadania
+export async function uploadImage(file) {
+  if (!file || !/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
+    throw new ApiError('Można wgrać tylko obraz JPG, PNG, WebP lub GIF.', 400);
+  }
+  if (file.size > 10 * 1024 * 1024) throw new ApiError('Obraz jest za duży (maks. 10 MB).', 413);
+  const data = await api('/media', { method: 'POST', raw: file });
+  return data.url;
+}

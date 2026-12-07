@@ -16,6 +16,9 @@ const VOTERS_FILE = path.join(__dirname, 'data', 'voters.json');
 const SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
+// za nginx (+ Cloudflare): req.ip i req.secure z naglowkow X-Forwarded-*
+if (!app.get('trust proxy')) app.set('trust proxy', 1);
+
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -131,9 +134,29 @@ async function readSettings() {
 }
 
 // Same (client-side) admin password the panel uses; override with ADMIN_PASSWORD in .env
+// Administrator panelu: (1) zalogowane konto wiki z rola admin (ciasteczko sesji) albo (2) haslo z naglowka -
+// dopoki nie zostanie wylaczone (data/admin-config.json: { passwordLoginDisabled: true }, przycisk w panelu).
+// Awaryjne przywrocenie hasla: usunac ten plik na serwerze i zrestartowac aplikacje.
+const ADMIN_CONFIG_FILE = path.join(__dirname, 'data', 'admin-config.json');
+let adminConfig = { passwordLoginDisabled: false };
+try {
+  adminConfig = { ...adminConfig, ...JSON.parse(require('fs').readFileSync(ADMIN_CONFIG_FILE, 'utf8')) };
+} catch (e) {
+  /* brak pliku = haslo wlaczone */
+}
+const passwordLoginDisabled = () => adminConfig.passwordLoginDisabled === true;
+let wikiAuthRef = null;
+
+function adminVia(req) {
+  if (wikiAuthRef && wikiAuthRef.adminFromSession(req)) return 'account';
+  if (!passwordLoginDisabled()) {
+    const expected = process.env.ADMIN_PASSWORD || 'admin123';
+    if (req.headers['x-admin-password'] === expected) return 'password';
+  }
+  return null;
+}
 function isAdminRequest(req) {
-  const expected = process.env.ADMIN_PASSWORD || 'admin123';
-  return req.headers['x-admin-password'] === expected;
+  return adminVia(req) !== null;
 }
 
 app.get('/api/settings', async (req, res) => {
@@ -197,6 +220,9 @@ app.post('/api/admin/login', (req, res) => {
   recent.push(now);
   loginAttempts.set(ip, recent);
 
+  if (passwordLoginDisabled()) {
+    return res.status(403).json({ error: 'Logowanie hasłem jest wyłączone. Zaloguj się kontem administratora.', code: 'password_disabled' });
+  }
   const expected = process.env.ADMIN_PASSWORD || 'admin123';
   const given = typeof req.body.password === 'string' ? req.body.password : '';
   if (given !== expected) {
@@ -319,6 +345,38 @@ app.delete('/api/archives/:id', async (req, res) => {
 // Trasy pytan, edycji i wgrywania zdjec/filmow: backend/questionRoutes.js
 const { readQuestions } = require('./questionRoutes')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data') });
 require('./suggestionRoutes')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data') });
+
+// ---------- Wiki (tylko dla zatwierdzonych kont) ----------
+// auth.js montuje najpierw ochrone CSRF + no-store na /api/wiki, potem trasy kont; wiki korzysta z requireUser
+const wikiAuth = require('./wiki/auth')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data'), isPasswordLoginDisabled: passwordLoginDisabled });
+wikiAuthRef = wikiAuth;
+
+// Stan uwierzytelnienia panelu (frontend sprawdza go przy wejsciu, zanim zapyta o haslo/konto)
+app.get('/api/admin/me', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const via = adminVia(req);
+  const user = wikiAuth.adminFromSession(req);
+  res.json({ admin: via !== null, via, user, passwordLoginDisabled: passwordLoginDisabled(), adminAccounts: wikiAuth.countActiveAdmins() });
+});
+
+// Wylaczenie hasla do panelu: tylko z sesji konta administratora (dowod, ze logowanie kontem dziala) i tylko gdy istnieje
+// co najmniej jedno aktywne konto admina. Nie ma trasy przywracajacej - awaryjnie usunac data/admin-config.json na serwerze.
+app.post('/api/admin/disable-password', async (req, res) => {
+  try {
+    if (!wikiAuth.adminFromSession(req)) return res.status(401).json({ error: 'Zaloguj się kontem administratora (nie hasłem), aby wyłączyć hasło.' });
+    if (!req.body || req.body.confirm !== true) return res.status(400).json({ error: 'Wymagane potwierdzenie' });
+    if (wikiAuth.countActiveAdmins() < 1) return res.status(409).json({ error: 'Brak aktywnego konta administratora' });
+    adminConfig = { ...adminConfig, passwordLoginDisabled: true, disabledAt: new Date().toISOString() };
+    await fs.mkdir(path.dirname(ADMIN_CONFIG_FILE), { recursive: true });
+    await fs.writeFile(ADMIN_CONFIG_FILE, JSON.stringify(adminConfig, null, 2));
+    res.json({ success: true, passwordLoginDisabled: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Nie udało się zapisać ustawienia' });
+  }
+});
+if (require('fs').existsSync(path.join(__dirname, 'wiki', 'wikiRoutes.js'))) {
+  require('./wiki/wikiRoutes')({ app, requireUser: wikiAuth.requireUser, dataDir: path.join(__dirname, 'data') });
+}
 
 // ---------- Quiz games (teleturniej formats) ----------
 require('./games/gameRoutes')({

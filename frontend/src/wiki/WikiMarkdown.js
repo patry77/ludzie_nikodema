@@ -1,0 +1,146 @@
+// Renderowanie markdownu wiki: GFM (tabele, listy zadan, przekreslenia), bez surowego HTML.
+// [[Tytuł]], [[Tytuł|tekst]], [[slug]] i [[Tytuł#Sekcja]] -> linki routera; brakujace strony jako czerwone linki.
+import React, { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { fold, pagePath, slugify } from './wikiApi';
+import { useWikiData } from './wikiData';
+
+const WIKILINK_RE = /\[\[([^[\]\n]+?)\]\]/g;
+
+// Tekst wezla mdast (do identyfikatorow naglowkow)
+const nodeText = (node) => {
+  if (!node) return '';
+  if (typeof node.value === 'string') return node.value;
+  return (node.children || []).map(nodeText).join('');
+};
+
+// Rozbija [[...]] na cel, sekcje i tekst
+export const parseWikiTarget = (inner) => {
+  const [rawTarget, ...labelParts] = inner.split('|');
+  const label = labelParts.join('|').trim();
+  const [page, section] = rawTarget.split('#');
+  const title = page.trim();
+  return { title, slug: slugify(title), section: section ? slugify(section) : '', label: label || rawTarget.trim() };
+};
+
+const splitText = (value) => {
+  const out = [];
+  let last = 0;
+  value.replace(WIKILINK_RE, (match, inner, offset) => {
+    const t = parseWikiTarget(inner);
+    if (!t.slug) return match;
+    if (offset > last) out.push({ type: 'text', value: value.slice(last, offset) });
+    out.push({
+      type: 'link',
+      url: pagePath(t.slug) + (t.section ? `#${t.section}` : ''),
+      title: null,
+      data: { hProperties: { 'data-wiki-title': t.title } },
+      children: [{ type: 'text', value: t.label }],
+    });
+    last = offset + match.length;
+    return match;
+  });
+  if (!out.length) return null;
+  if (last < value.length) out.push({ type: 'text', value: value.slice(last) });
+  return out;
+};
+
+// Wtyczka remark: wikilinki w wezlach tekstowych (poza linkami i kodem) + id naglowkow
+function remarkWiki() {
+  return (tree) => {
+    const used = new Map();
+    const walk = (node) => {
+      if (node.type === 'heading') {
+        const base = slugify(nodeText(node)) || 'sekcja';
+        const n = used.get(base) || 0;
+        used.set(base, n + 1);
+        node.data = { ...(node.data || {}), hProperties: { ...((node.data || {}).hProperties || {}), id: n ? `${base}-${n}` : base } };
+      }
+      if (!node.children || node.type === 'link' || node.type === 'linkReference') return;
+      const next = [];
+      node.children.forEach((child) => {
+        if (child.type === 'text') {
+          const parts = splitText(child.value);
+          if (parts) next.push(...parts);
+          else next.push(child);
+        } else {
+          walk(child);
+          next.push(child);
+        }
+      });
+      node.children = next;
+    };
+    walk(tree);
+  };
+}
+
+const slugFromHref = (href) => {
+  const m = /^\/wiki\/strona\/([^/?#]+)/.exec(href || '');
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch (e) {
+    return m[1];
+  }
+};
+
+/**
+ * Istniejace strony bierze z WikiDataContext (/titles); bez listy nie ma czerwonych linkow.
+ */
+const WikiMarkdown = ({ content }) => {
+  const data = useWikiData();
+  const existing = data ? data.existing : null;
+  const titleToSlug = data ? data.titleToSlug : null;
+  const components = useMemo(
+    () => ({
+      a: ({ node, href, children, ...props }) => {
+        const wikiTitle = props['data-wiki-title'];
+        let slug = slugFromHref(href);
+        if (href && href.startsWith('/wiki/')) {
+          let to = href;
+          // [[Tytuł]] istniejacej strony o innym adresie niz slugify(tytul)
+          if (slug && wikiTitle && existing && !existing.has(slug) && titleToSlug && titleToSlug.has(fold(wikiTitle))) {
+            slug = titleToSlug.get(fold(wikiTitle));
+            to = pagePath(slug) + (href.includes('#') ? href.slice(href.indexOf('#')) : '');
+          }
+          const missing = slug && existing && !existing.has(slug);
+          if (missing) to = `${pagePath(slug)}?tytul=${encodeURIComponent(wikiTitle || slug)}`;
+          return (
+            <Link
+              to={to}
+              className={missing ? 'wiki-redlink' : 'wiki-link'}
+              title={missing ? `Strona „${wikiTitle || slug}” jeszcze nie istnieje – kliknij, żeby ją utworzyć` : undefined}
+            >
+              {children}
+            </Link>
+          );
+        }
+        if (href && href.startsWith('#')) return <a href={href}>{children}</a>;
+        return (
+          <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="wiki-external">
+            {children}
+          </a>
+        );
+      },
+      img: ({ node, src, alt, title }) => <img src={src} alt={alt || ''} title={title} loading="lazy" />,
+      table: ({ node, children }) => (
+        <div className="wiki-table-wrap">
+          <table>{children}</table>
+        </div>
+      ),
+    }),
+    [existing, titleToSlug]
+  );
+
+  return (
+    <div className="wiki-md">
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkWiki]} components={components} skipHtml>
+        {content || ''}
+      </ReactMarkdown>
+    </div>
+  );
+};
+
+export default React.memo(WikiMarkdown);

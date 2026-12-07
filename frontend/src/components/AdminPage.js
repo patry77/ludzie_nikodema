@@ -4,6 +4,7 @@ import ThemeSettingsCard from './ThemeSettingsCard';
 import QuizAdminTab from './QuizAdminTab';
 import FamQuestionsTab from './FamQuestionsTab';
 import SuggestionsTab from './SuggestionsTab';
+import WikiAccountsTab from './WikiAccountsTab';
 import { useSiteTheme } from '../ThemeContext';
 import { resolveMenuMessage } from './menuShared';
 import {
@@ -72,6 +73,7 @@ const ADMIN_TABS = [
   { value: 'teleturniej', label: '🎤 Teleturniej' },
   { value: 'familiada', label: '🎯 Familiada / Kłamczuch' },
   { value: 'propozycje', label: '💡 Propozycje' },
+  { value: 'wikikonta', label: '👥 Konta wiki' },
 ];
 
 const AdminPage = () => {
@@ -118,6 +120,12 @@ const AdminPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
+  // Logowanie do panelu: kontem wiki z rola admin albo haslem (dopoki nie zostanie wylaczone)
+  const [adminMe, setAdminMe] = useState(null);
+  const [checkingAdmin, setCheckingAdmin] = useState(true);
+  const [loginMode, setLoginMode] = useState('account');
+  const [accountUser, setAccountUser] = useState('');
+  const [accountPass, setAccountPass] = useState('');
   // Archiwum menu
   const [archives, setArchives] = useState([]);
   const [showArchiveDialog, setShowArchiveDialog] = useState(false);
@@ -164,19 +172,89 @@ const AdminPage = () => {
   const [newVoterName, setNewVoterName] = useState('');
 
 
-  useEffect(() => {
-    // Sesja jest wazna tylko, gdy zapamietane jest tez haslo (potrzebne do zapisow chronionych na serwerze)
-    const auth = sessionStorage.getItem('adminAuth');
-    if (auth === 'true' && sessionStorage.getItem('adminPass')) {
-      setIsAuthenticated(true);
-      setShowPasswordDialog(false);
-      fetchPeople();
-      fetchMenu();
-      fetchAirbnb();
-      fetchVoters();
-      fetchArchives();
+  const loadAdminData = () => {
+    fetchPeople();
+    fetchMenu();
+    fetchAirbnb();
+    fetchVoters();
+    fetchArchives();
+  };
+
+  // Stan logowania panelu z serwera: konto wiki z rola admin (ciasteczko) albo haslo (naglowek, dopoki nie wylaczone)
+  const checkAdmin = async () => {
+    try {
+      const res = await fetch(`${API_URL}/admin/me`, {
+        credentials: 'same-origin',
+        headers: { 'x-admin-password': sessionStorage.getItem('adminPass') || '' },
+      });
+      const data = await res.json().catch(() => ({}));
+      setAdminMe(data);
+      if (data.passwordLoginDisabled) setLoginMode('account');
+      if (data.admin) {
+        setIsAuthenticated(true);
+        setShowPasswordDialog(false);
+        loadAdminData();
+      } else {
+        // zapamietane haslo juz nie dziala (np. wylaczone) - nie trzymamy go dluzej
+        sessionStorage.removeItem('adminPass');
+        sessionStorage.removeItem('adminAuth');
+        setIsAuthenticated(false);
+        setShowPasswordDialog(true);
+      }
+      return data;
+    } catch (e) {
+      setLoginError('Brak połączenia z serwerem');
+      return null;
+    } finally {
+      setCheckingAdmin(false);
     }
+  };
+
+  useEffect(() => {
+    checkAdmin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Logowanie kontem wiki (rola admin): ciasteczko sesji, potem ponowne sprawdzenie /api/admin/me
+  const handleAccountLogin = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!accountUser.trim() || !accountPass) {
+      setLoginError('Podaj login i hasło konta');
+      return;
+    }
+    setLoggingIn(true);
+    setLoginError('');
+    try {
+      const response = await fetch(`${API_URL}/wiki/auth/login`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Wiki-Client': '1' },
+        body: JSON.stringify({ username: accountUser.trim(), password: accountPass }),
+      });
+      const data = await response.json().catch(() => ({}));
+      setAccountPass('');
+      if (!response.ok) {
+        setLoginError(response.status === 429 && data.retryAfter ? `Za dużo prób. Spróbuj za ${data.retryAfter} s.` : data.error || 'Nie udało się zalogować');
+        return;
+      }
+      const me = await checkAdmin();
+      if (me && !me.admin) setLoginError('To konto nie ma uprawnień administratora.');
+    } catch (error) {
+      setLoginError('Brak połączenia z serwerem');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleAccountLogout = async () => {
+    try {
+      await fetch(`${API_URL}/wiki/auth/logout`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Wiki-Client': '1' } });
+    } catch (e) {
+      /* i tak sprawdzamy stan ponownie */
+    }
+    setIsAuthenticated(false);
+    checkAdmin();
+  };
 
   // Logowanie: haslo sprawdza serwer (POST /api/admin/login); w przegladarce nie ma zadnego zapisanego hasla
   const handleLogin = async (e) => {
@@ -197,17 +275,18 @@ const AdminPage = () => {
       if (!response.ok) {
         setLoginError(data.error || 'Nie udało się zalogować');
         setPassword('');
+        if (data.code === 'password_disabled') {
+          setAdminMe((m) => ({ ...(m || {}), passwordLoginDisabled: true }));
+          setLoginMode('account');
+        }
         return;
       }
       setIsAuthenticated(true);
       setShowPasswordDialog(false);
       sessionStorage.setItem('adminAuth', 'true');
       sessionStorage.setItem('adminPass', password);
-      fetchPeople();
-      fetchMenu();
-      fetchAirbnb();
-      fetchVoters();
-      fetchArchives();
+      setAdminMe((m) => ({ ...(m || {}), admin: true, via: 'password' }));
+      loadAdminData();
     } catch (error) {
       setLoginError('Brak połączenia z serwerem');
     } finally {
@@ -997,45 +1076,91 @@ const AdminPage = () => {
   const hasAssignments = people.some(p => p.assignedTo);
 
   if (!isAuthenticated) {
+    if (checkingAdmin) return null;
+    const passwordAllowed = !(adminMe && adminMe.passwordLoginDisabled);
+    const mode = passwordAllowed ? loginMode : 'account';
+    const pwAdornment = (
+      <InputAdornment position="end">
+        <IconButton aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'} onClick={() => setShowPassword((v) => !v)} edge="end">
+          {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+        </IconButton>
+      </InputAdornment>
+    );
     return (
       <Container maxWidth="sm" className="py-8 relative z-20">
         <Dialog open={showPasswordDialog} onClose={() => navigate('/')} maxWidth="xs" fullWidth>
-          <Box component="form" onSubmit={handleLogin} noValidate>
+          <Box component="form" onSubmit={mode === 'account' ? handleAccountLogin : handleLogin} noValidate>
             <DialogTitle sx={{ background: 'linear-gradient(120deg, var(--primary-dark), var(--primary))', color: '#fff6e5', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
               <Box className="flex items-center gap-2">
                 <LockIcon />
                 Panel administracyjny
               </Box>
             </DialogTitle>
-            <DialogContent sx={{ pt: '24px !important' }}>
-              <TextField
-                autoFocus
-                margin="dense"
-                label="Hasło"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                fullWidth
-                variant="outlined"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={!!loginError}
-                helperText={loginError || ' '}
-                inputProps={{ style: { color: '#1a1a1a' } }}
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'}
-                        onClick={() => setShowPassword((v) => !v)}
-                        edge="end"
-                      >
-                        {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
+            {passwordAllowed && (
+              <Tabs
+                value={mode}
+                onChange={(e, v) => {
+                  setLoginMode(v);
+                  setLoginError('');
                 }}
-              />
+                variant="fullWidth"
+                aria-label="Sposób logowania"
+                TabIndicatorProps={{ style: { backgroundColor: 'var(--primary)' } }}
+              >
+                <Tab value="account" label="Zaloguj kontem" sx={{ fontWeight: 700 }} />
+                <Tab value="password" label="Hasło administratora" sx={{ fontWeight: 700 }} />
+              </Tabs>
+            )}
+            <DialogContent sx={{ pt: '20px !important' }}>
+              {mode === 'account' ? (
+                <>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+                    Zaloguj się kontem wiki z uprawnieniami administratora.
+                  </Typography>
+                  <TextField
+                    autoFocus
+                    margin="dense"
+                    label="Login"
+                    name="username"
+                    autoComplete="username"
+                    fullWidth
+                    value={accountUser}
+                    onChange={(e) => setAccountUser(e.target.value)}
+                    inputProps={{ style: { color: '#1a1a1a' }, maxLength: 24 }}
+                  />
+                  <TextField
+                    margin="dense"
+                    label="Hasło konta"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    fullWidth
+                    value={accountPass}
+                    onChange={(e) => setAccountPass(e.target.value)}
+                    error={!!loginError}
+                    helperText={loginError || ' '}
+                    inputProps={{ style: { color: '#1a1a1a' }, maxLength: 200 }}
+                    InputProps={{ endAdornment: pwAdornment }}
+                  />
+                </>
+              ) : (
+                <TextField
+                  autoFocus
+                  margin="dense"
+                  label="Hasło"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  fullWidth
+                  variant="outlined"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  error={!!loginError}
+                  helperText={loginError || ' '}
+                  inputProps={{ style: { color: '#1a1a1a' } }}
+                  InputProps={{ endAdornment: pwAdornment }}
+                />
+              )}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
               <Button type="button" color="inherit" onClick={() => navigate('/')}>
@@ -1053,6 +1178,16 @@ const AdminPage = () => {
 
   return (
     <Container maxWidth="md" className="py-8 relative z-20">
+      {adminMe && adminMe.via === 'account' && (
+        <Box sx={{ mb: 1.5, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          <Typography variant="body2" sx={{ color: 'var(--ink)' }}>
+            Zalogowano kontem <strong>{adminMe.user ? adminMe.user.displayName || adminMe.user.username : ''}</strong>
+          </Typography>
+          <Button size="small" variant="outlined" onClick={handleAccountLogout} sx={{ color: 'var(--ink)', borderColor: 'rgba(var(--accent-rgb),0.6)' }}>
+            Wyloguj
+          </Button>
+        </Box>
+      )}
       {/* Zakladki panelu */}
       <Box sx={{ mb: 3, borderRadius: '999px', background: 'rgba(255, 249, 238, 0.96)', border: '1px solid rgba(var(--accent-rgb), 0.6)', px: 1, boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
         <Tabs
@@ -1073,6 +1208,7 @@ const AdminPage = () => {
       {adminTab === 'teleturniej' && <QuizAdminTab />}
       {adminTab === 'familiada' && <FamQuestionsTab />}
       {adminTab === 'propozycje' && <SuggestionsTab />}
+      {adminTab === 'wikikonta' && <WikiAccountsTab onAuthChange={checkAdmin} />}
 
       <Box>
       <Paper

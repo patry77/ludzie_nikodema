@@ -30,7 +30,8 @@ const PageTitle = () => {
       title = 'Teleturniej - dodaj pytanie ❓';
     } else if (p === '/archiwum') {
       title = 'Archiwum menu - Ludzie Nikodema 📦';
-    } else if (p === '/wiki') {
+    } else if (p === '/wiki' || p.startsWith('/wiki/')) {
+      // podstrony wiki ustawiaja wlasny tytul po wczytaniu strony
       title = 'Wiki - Ludzie Nikodema 📚';
     } else if (p === '/propozycje') {
       title = 'Propozycje - Ludzie Nikodema 💡';
