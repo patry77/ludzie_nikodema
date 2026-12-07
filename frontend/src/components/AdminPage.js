@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import ThemeSettingsCard from './ThemeSettingsCard';
 import QuizAdminTab from './QuizAdminTab';
 import FamQuestionsTab from './FamQuestionsTab';
+import SuggestionsTab from './SuggestionsTab';
 import { useSiteTheme } from '../ThemeContext';
 import { resolveMenuMessage } from './menuShared';
 import {
@@ -70,6 +71,7 @@ const ADMIN_TABS = [
   { value: 'wyglad', label: '🎨 Wygląd' },
   { value: 'teleturniej', label: '🎤 Teleturniej' },
   { value: 'familiada', label: '🎯 Familiada / Kłamczuch' },
+  { value: 'propozycje', label: '💡 Propozycje' },
 ];
 
 const AdminPage = () => {
@@ -1070,6 +1072,7 @@ const AdminPage = () => {
 
       {adminTab === 'teleturniej' && <QuizAdminTab />}
       {adminTab === 'familiada' && <FamQuestionsTab />}
+      {adminTab === 'propozycje' && <SuggestionsTab />}
 
       <Box>
       <Paper

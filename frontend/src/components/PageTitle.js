@@ -32,6 +32,8 @@ const PageTitle = () => {
       title = 'Archiwum menu - Ludzie Nikodema 📦';
     } else if (p === '/wiki') {
       title = 'Wiki - Ludzie Nikodema 📚';
+    } else if (p === '/propozycje') {
+      title = 'Propozycje - Ludzie Nikodema 💡';
     } else if (p === '/wakacje') {
       title = 'Wakacje - Ludzie Nikodema 🏖️';
     }

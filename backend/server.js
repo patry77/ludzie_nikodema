@@ -318,6 +318,7 @@ app.delete('/api/archives/:id', async (req, res) => {
 // ---------- Quiz questions (teleturniej) ----------
 // Trasy pytan, edycji i wgrywania zdjec/filmow: backend/questionRoutes.js
 const { readQuestions } = require('./questionRoutes')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data') });
+require('./suggestionRoutes')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data') });
 
 // ---------- Quiz games (teleturniej formats) ----------
 require('./games/gameRoutes')({

@@ -70,6 +70,7 @@ const QuizAdminTab = () => {
   const [typFilter, setTypFilter] = useState('all');
   const [mediaFilter, setMediaFilter] = useState('all');
   const [insideFilter, setInsideFilter] = useState('all');
+  const [catFilter, setCatFilter] = useState('all'); // 'all' | 'none' | nazwa kategorii
   const [bankFilter, setBankFilter] = useState('all'); // 'all' | 'main' (bez nazwanej bazy) | nazwa bazy
   const [page, setPage] = useState(1);
 
@@ -85,7 +86,7 @@ const QuizAdminTab = () => {
 
   const openEdit = (q) => {
     setEditing(q);
-    setEf({ pytanie: q.pytanie, media: q.media || '', link: q.link || '', start: fmtTime(q.start), end: fmtTime(q.end), bank: q.bank || '', odp_a: '', odp_b: '', odp_c: '', odp_d: '', poprawna: '' });
+    setEf({ pytanie: q.pytanie, media: q.media || '', link: q.link || '', start: fmtTime(q.start), end: fmtTime(q.end), bank: q.bank || '', kategoria: q.kategoria || '', inside: !!q.inside, odp_a: '', odp_b: '', odp_c: '', odp_d: '', poprawna: '' });
     setEfAnswers(false);
     setEditError('');
   };
@@ -139,7 +140,7 @@ const QuizAdminTab = () => {
     if (ef.media && !ef.link.trim()) return setEditError('Podaj link albo wgraj plik (albo wybierz „Bez multimediów”).');
     if (ef.media !== 'zdjecie' && ef.media && (Number.isNaN(st) || Number.isNaN(en))) return setEditError('Czas początku i końca wpisz jako m:ss (np. 1:25) lub w sekundach.');
     if (ef.media !== 'zdjecie' && en && en <= st) return setEditError('Koniec fragmentu musi być późniejszy niż początek.');
-    const body = { pytanie: ef.pytanie.trim(), media: ef.media, bank: (ef.bank || '').trim() };
+    const body = { pytanie: ef.pytanie.trim(), media: ef.media, bank: (ef.bank || '').trim(), kategoria: (ef.kategoria || '').trim(), inside: !!ef.inside };
     if (ef.media) {
       body.link = ef.link.trim();
       if (ef.media !== 'zdjecie') {
@@ -215,7 +216,7 @@ const QuizAdminTab = () => {
   // Zmiana filtrow wraca na pierwsza strone
   useEffect(() => {
     setPage(1);
-  }, [search, typFilter, mediaFilter, insideFilter, bankFilter]);
+  }, [search, typFilter, mediaFilter, insideFilter, bankFilter, catFilter]);
 
   const ownQuestions = useMemo(() => questions.filter((q) => !q.builtin), [questions]);
   const builtinCount = useMemo(() => ({ sample: questions.filter((q) => q.builtin === 'sample').length, music: questions.filter((q) => q.builtin === 'music').length }), [questions]);
@@ -243,10 +244,15 @@ const QuizAdminTab = () => {
       if (bankFilter === 'all' ? q.builtin : bankFilter === 'builtin:sample' || bankFilter === 'builtin:music' ? `builtin:${q.builtin}` !== bankFilter : q.builtin) return false;
       if (bankFilter === 'main' && q.bank) return false;
       if (bankFilter !== 'all' && bankFilter !== 'main' && !bankFilter.startsWith('builtin:') && q.bank !== bankFilter) return false;
+      if (catFilter === 'none' && q.kategoria) return false;
+      if (catFilter !== 'all' && catFilter !== 'none' && q.kategoria !== catFilter) return false;
       if (needle && !q.pytanie.toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [questions, search, typFilter, mediaFilter, insideFilter, bankFilter]);
+  }, [questions, search, typFilter, mediaFilter, insideFilter, bankFilter, catFilter]);
+
+  // kategorie przypisane do pytan
+  const categoryNames = useMemo(() => [...new Set(questions.filter((q) => q.kategoria).map((q) => q.kategoria))].sort((a, b) => a.localeCompare(b, 'pl')), [questions]);
 
   // nazwane bazy pytan (np. "Internet") i liczba pytan w kazdej
   const bankNames = useMemo(() => [...new Set(ownQuestions.filter((q) => q.bank).map((q) => q.bank))].sort((a, b) => a.localeCompare(b, 'pl')), [ownQuestions]);
@@ -390,7 +396,7 @@ const QuizAdminTab = () => {
             ))}
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr 1fr 1fr' }, gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr 1fr 1fr 1fr' }, gap: 1.5 }}>
             <TextField
               size="small"
               label="Szukaj w treści pytania"
@@ -422,6 +428,16 @@ const QuizAdminTab = () => {
                 <MenuItem value="all">Wszystkie</MenuItem>
                 <MenuItem value="inside">Tylko „inside”</MenuItem>
                 <MenuItem value="ogolne">Bez „inside”</MenuItem>
+              </Select>
+            </FormControl>
+            <FormControl size="small">
+              <InputLabel id="quiz-cat-label">Kategoria</InputLabel>
+              <Select labelId="quiz-cat-label" label="Kategoria" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+                <MenuItem value="all">Wszystkie kategorie</MenuItem>
+                <MenuItem value="none">Bez kategorii</MenuItem>
+                {categoryNames.map((c) => (
+                  <MenuItem key={c} value={c}>{c}</MenuItem>
+                ))}
               </Select>
             </FormControl>
             <FormControl size="small">
@@ -574,6 +590,26 @@ const QuizAdminTab = () => {
                 fullWidth
                 inputProps={{ maxLength: 40 }}
               />
+
+              <TextField
+                size="small"
+                label="Kategoria"
+                value={ef.kategoria}
+                onChange={setField('kategoria')}
+                helperText="Np. Filmy, Muzyka, Sport. Puste = bez kategorii."
+                fullWidth
+                inputProps={{ maxLength: 40, list: 'quiz-cat-list' }}
+              />
+              <datalist id="quiz-cat-list">
+                {categoryNames.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography variant="body2">Tylko dla paczki znajomych („inside”)</Typography>
+                <Switch checked={!!ef.inside} onChange={(e) => setEf((f) => ({ ...f, inside: e.target.checked }))} inputProps={{ 'aria-label': 'Tylko dla paczki znajomych' }} />
+              </Box>
 
               <FormControl size="small" fullWidth>
                 <InputLabel id="edit-media-label">Multimedia</InputLabel>

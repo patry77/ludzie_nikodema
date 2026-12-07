@@ -9,6 +9,7 @@ import MenuPage from './components/MenuPage';
 import TVMenuPage from './components/TVMenuPage';
 import WikiPage from './components/WikiPage';
 import WakacjePage from './components/WakacjePage';
+import PropozycjePage from './components/PropozycjePage';
 import EmbedTestPage from './components/EmbedTestPage';
 import MikolajkiPage from './components/MikolajkiPage';
 import ArchivePage from './components/ArchivePage';
@@ -21,7 +22,7 @@ import PageTitle from './components/PageTitle';
 import InstallPrompt from './components/InstallPrompt';
 
 // Strony ze starym, jasnym wygladem dostaja delikatniejsze naroza (patrz index.css)
-const LEGACY_PATHS = ['/admin', '/wakacje', '/wiki', '/embedtest'];
+const LEGACY_PATHS = ['/admin', '/wakacje', '/propozycje', '/wiki', '/embedtest'];
 
 const Shell = () => {
   const { pathname } = useLocation();
@@ -54,6 +55,7 @@ const Shell = () => {
           <Route path="/archiwum" element={<ArchivePage />} />
           <Route path="/wiki" element={<WikiPage />} />
           <Route path="/wakacje" element={<WakacjePage />} />
+          <Route path="/propozycje" element={<PropozycjePage />} />
           <Route path="/embedtest" element={<EmbedTestPage />} />
         </Routes>
       </main>

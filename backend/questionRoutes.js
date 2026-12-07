@@ -151,6 +151,14 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
     if (!pytanie) return { error: 'Wpisz treść pytania' };
     if (pytanie.length > 500) return { error: 'Pytanie może mieć maks. 500 znaków' };
     const question = { ...base, typ, pytanie };
+    // etykieta "inside" (tylko dla paczki znajomych) i kategoria: z formularza albo (przy edycji) bez zmian
+    delete question.inside;
+    delete question.kategoria;
+    const inside = input.inside === undefined ? base.inside : input.inside;
+    if (inside === true) question.inside = true;
+    const kat = input.kategoria === undefined || input.kategoria === null ? '' : str(input.kategoria);
+    if (kat.length > 40) return { error: 'Kategoria może mieć maks. 40 znaków' };
+    if (kat) question.kategoria = kat;
     delete question.media;
     delete question.link;
     delete question.start;
@@ -335,6 +343,19 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
     }
   });
 
+  // Kategorie uzywane w pytaniach (publiczne - do podpowiedzi w formularzu; bez tresci pytan)
+  app.get('/api/questions/categories', async (req, res) => {
+    try {
+      const data = await readQuestions();
+      const counts = {};
+      for (const q of data.questions) if (q.kategoria) counts[q.kategoria] = (counts[q.kategoria] || 0) + 1;
+      const categories = Object.keys(counts).sort((a, b) => a.localeCompare(b, 'pl'));
+      res.json({ categories });
+    } catch (error) {
+      res.json({ categories: [] });
+    }
+  });
+
   // Lista (admin). Domyslnie BEZ odpowiedzi - panel prosi o nie dopiero po potwierdzeniu (?answers=1).
   app.get('/api/questions', async (req, res) => {
     try {
@@ -361,7 +382,7 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
       const q = data.questions.find((x) => x.id === req.params.id);
       if (!q) return res.status(404).json({ error: 'Nie znaleziono pytania' });
       const body = req.body || {};
-      const editKeys = ['pytanie', 'media', 'odp_a', 'odp_b', 'odp_c', 'odp_d', 'poprawna_odpowiedz', 'bank'];
+      const editKeys = ['pytanie', 'media', 'odp_a', 'odp_b', 'odp_c', 'odp_d', 'poprawna_odpowiedz', 'bank', 'kategoria'];
       const isEdit = editKeys.some((k) => body[k] !== undefined);
 
       if (!isEdit) {
@@ -393,7 +414,6 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
         dodano: q.dodano,
         ...(q.inside ? { inside: true } : {}),
         ...(bank ? { bank } : {}),
-        ...(q.kategoria ? { kategoria: q.kategoria } : {}),
       });
       if (built.error) return res.status(400).json({ error: built.error });
       const oldLink = q.link;

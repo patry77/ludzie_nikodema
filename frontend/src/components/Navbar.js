@@ -58,6 +58,7 @@ const Navbar = () => {
     { to: '/teleturniej', label: 'Teleturniej 🎤' },
     { to: '/archiwum', label: 'Archiwum' },
     { to: '/wakacje', label: 'Wakacje' },
+    { to: '/propozycje', label: 'Propozycje 💡' },
     { to: '/wiki', label: 'Wiki' },
   ];
 

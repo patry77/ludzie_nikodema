@@ -70,7 +70,7 @@ const SectionLabel = ({ children }) => (
   </Typography>
 );
 
-const emptyForm = { pytanie: '', odp_a: '', odp_b: '', odp_c: '', odp_d: '', poprawna_litera: '', poprawna_tekst: '', link: '', start: '', end: '' };
+const emptyForm = { pytanie: '', odp_a: '', odp_b: '', odp_c: '', odp_d: '', poprawna_litera: '', poprawna_tekst: '', link: '', start: '', end: '', kategoria: '' };
 
 // "1:23", "83" lub "0:01:05" -> sekundy; puste = 0; blad = NaN
 const parseTime = (v) => {
@@ -97,6 +97,8 @@ const TeleturniejPage = () => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [added, setAdded] = useState(0);
+  const [inside, setInside] = useState(false); // pytanie tylko dla paczki znajomych
+  const [categories, setCategories] = useState([]);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -110,6 +112,13 @@ const TeleturniejPage = () => {
         setCompression(!!(data && data.compression));
       } catch (e) {
         /* zostaje domyslny limit */
+      }
+      try {
+        const res = await fetch(`${API_URL}/questions/categories`);
+        const data = await res.json();
+        setCategories(Array.isArray(data.categories) ? data.categories : []);
+      } catch (e) {
+        /* bez podpowiedzi kategorii */
       }
     })();
   }, []);
@@ -206,6 +215,8 @@ const TeleturniejPage = () => {
               poprawna_odpowiedz: form.poprawna_litera,
             }
           : { typ, pytanie: form.pytanie.trim(), poprawna_odpowiedz: form.poprawna_tekst.trim() };
+      if (inside) payload.inside = true;
+      if (form.kategoria.trim()) payload.kategoria = form.kategoria.trim();
       if (media) {
         payload.media = media;
         if (source === 'file') {
@@ -228,7 +239,8 @@ const TeleturniejPage = () => {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Nie udało się dodać pytania.');
       setAdded((n) => n + 1);
-      setForm(emptyForm);
+      setForm({ ...emptyForm, kategoria: form.kategoria }); // kategoria zostaje przy dodawaniu kolejnych pytan
+      if (form.kategoria.trim() && !categories.includes(form.kategoria.trim())) setCategories((c) => [...c, form.kategoria.trim()].sort((a, b) => a.localeCompare(b, 'pl')));
       setFile(null);
       if (fileInput.current) fileInput.current.value = '';
       confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 }, colors: preset.colors.confetti });
@@ -438,6 +450,57 @@ const TeleturniejPage = () => {
               </HexBar>
             </Box>
           )}
+
+          {/* Kategoria i dostepnosc */}
+          <Box>
+            <SectionLabel>Kategoria (opcjonalnie)</SectionLabel>
+            <HexBar>
+              <InputBase
+                value={form.kategoria}
+                onChange={set('kategoria')}
+                placeholder="np. Filmy, Muzyka, Sport, Historia..."
+                inputProps={{ 'aria-label': 'Kategoria pytania', maxLength: 40, list: 'kategorie-list' }}
+                sx={inputSx}
+              />
+            </HexBar>
+            <datalist id="kategorie-list">
+              {categories.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            {categories.length > 0 && (
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.25 }}>
+                {categories.map((c) => (
+                  <Box
+                    key={c}
+                    component="button"
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, kategoria: c }))}
+                    sx={{ border: '1px solid var(--gold)', borderRadius: 99, px: 1.5, py: 0.25, background: form.kategoria === c ? 'var(--gold)' : 'transparent', color: form.kategoria === c ? '#1a1205' : 'var(--ink)', cursor: 'pointer', font: 'inherit', fontSize: '0.85rem' }}
+                  >
+                    {c}
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
+
+          <HexBar
+            component="button"
+            type="button"
+            role="switch"
+            aria-checked={inside}
+            selected={inside}
+            minHeight={64}
+            onClick={() => setInside((v) => !v)}
+          >
+            <Box>
+              <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', lineHeight: 1.2 }}>{inside ? '✔ ' : ''}Tylko dla paczki znajomych</Typography>
+              <Typography sx={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.95)' }}>
+                Pytanie zrozumiałe tylko dla naszej ekipy (inside) – w grze z osobami spoza paczki zostanie pominięte.
+              </Typography>
+            </Box>
+          </HexBar>
 
           {error && <Alert severity="error" role="alert">{error}</Alert>}
           {added > 0 && !error && (
