@@ -3,13 +3,10 @@ import {
   Container,
   Typography,
   Box,
-  Card,
-  CardContent,
   Button,
   Grid,
   Alert,
   Snackbar,
-  Paper,
   Chip,
   CircularProgress,
   Link,
@@ -316,187 +313,166 @@ const WakacjePage = () => {
   // Filter objects by country
   const filteredObjects = selectedCountry === 'wszystkie' ? objects : objects.filter(obj => (obj.country || 'Inny') === selectedCountry);
 
+  const goldBtn = {
+    color: '#1a1205',
+    fontWeight: 700,
+    background: 'linear-gradient(120deg, var(--gold-light), var(--gold) 55%, var(--gold-deep))',
+    '&:hover': { filter: 'brightness(1.06)' },
+    '&.Mui-disabled': { opacity: 0.5, color: '#1a1205' },
+  };
+  const pill = (active) => ({
+    cursor: 'pointer',
+    font: 'inherit',
+    fontWeight: 600,
+    fontSize: '0.95rem',
+    px: 2.5,
+    py: 1,
+    borderRadius: 999,
+    border: active ? '1px solid transparent' : '1px solid rgba(var(--accent-rgb),0.4)',
+    color: active ? '#1a1205' : 'var(--ink)',
+    background: active ? 'linear-gradient(120deg, var(--gold-light), var(--gold) 55%, var(--gold-deep))' : 'rgba(255,255,255,0.05)',
+    transition: 'transform .15s ease, background .15s ease',
+    '&:hover': { transform: 'translateY(-2px)', background: active ? undefined : 'rgba(255,255,255,0.12)' },
+  });
+  const tag = (color) => ({ bgcolor: `${color}22`, color, border: `1px solid ${color}66`, fontWeight: 600 });
+
   return (
-    <Container maxWidth="lg" className="py-8 relative z-20">
-      <Paper
-        elevation={10}
-        className="p-8 rounded-3xl shadow-2xl mb-8"
-        sx={{
-          background: 'linear-gradient(135deg, #fffdf7 0%, #fbf3e2 100%) !important',
-          border: '3px solid var(--gold) !important',
-          textAlign: 'center',
-        }}
-      >
-        <Typography
-          variant="h3"
-          className="mb-4 font-bold text-center"
-          sx={{ color: 'var(--primary-dark)', fontFamily: 'var(--font-display)', fontSize: { xs: '1.8rem', md: '3rem' } }}
-        >
-          ☀️ Wakacje 🏖️
-        </Typography>
-        <Typography variant="h6" sx={{ color: 'var(--secondary-dark)', fontWeight: 600, mb: 1 }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 }, position: 'relative', zIndex: 20 }}>
+      <Box className="glass rise-in" sx={{ textAlign: 'center', px: { xs: 3, md: 6 }, py: { xs: 5, md: 7 }, mb: 5, position: 'relative', overflow: 'hidden' }}>
+        <Box
+          aria-hidden="true"
+          sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(600px 220px at 50% 0%, rgba(var(--accent-rgb),0.18), transparent 70%)' }}
+        />
+        <Typography sx={{ letterSpacing: 4, textTransform: 'uppercase', fontSize: '0.8rem', color: 'var(--gold)', mb: 1.5, position: 'relative' }}>
           Głosowanie na obiekty Airbnb
         </Typography>
-        <Typography variant="body1" className="text-center text-gray-600 mb-4">
+        <Typography variant="h2" className="gold-text" sx={{ fontSize: { xs: '2.4rem', sm: '3.4rem', md: '4.2rem' }, lineHeight: 1.1, mb: 2, position: 'relative' }}>
+          Wakacje 🏖️
+        </Typography>
+        <Typography sx={{ color: 'var(--ink-dim)', fontSize: { xs: '1rem', md: '1.2rem' }, maxWidth: 640, mx: 'auto', mb: 3, position: 'relative' }}>
           Wybierz obiekty, które Ci się podobają. Możesz głosować na kilka obiektów!
         </Typography>
-        <Chip
-          icon={<PersonIcon />}
-          deleteIcon={<EditIcon />}
-          label={selectedVoterName ? `Głosujesz jako: ${selectedVoterName}` : 'Wybierz swoje imię'}
+        <Button
+          variant="contained"
+          size="large"
+          startIcon={<PersonIcon />}
+          endIcon={<EditIcon />}
           onClick={() => setShowVoterDialog(true)}
-          onDelete={() => setShowVoterDialog(true)}
-          sx={{ mt: 1, bgcolor: 'var(--primary)', color: '#fff', fontWeight: 600, '&:hover': { bgcolor: 'var(--primary-dark)' }, '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: '#fff' } }}
-        />
-      </Paper>
+          sx={{ ...goldBtn, position: 'relative' }}
+        >
+          {selectedVoterName ? `Głosujesz jako: ${selectedVoterName}` : 'Wybierz swoje imię'}
+        </Button>
+      </Box>
 
-            {/* Country Filter */}
       {objects.length > 0 && (
-        <Box className="mb-6 flex flex-wrap gap-2 justify-center">
-          <Button
-            variant={selectedCountry === 'wszystkie' ? 'contained' : 'outlined'}
-            onClick={() => setSelectedCountry('wszystkie')}
-            sx={{ borderColor: 'var(--primary)', color: selectedCountry === 'wszystkie' ? '#fff' : 'var(--primary-dark)', bgcolor: selectedCountry === 'wszystkie' ? 'var(--primary)' : 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: selectedCountry === 'wszystkie' ? 'var(--primary-dark)' : '#fff' } }}
-          >
-            Wszystkie
-          </Button>
-          {countries.map((country) => (
-            <Button
-              key={country}
-              variant={selectedCountry === country ? 'contained' : 'outlined'}
-              onClick={() => setSelectedCountry(country)}
-              sx={{ borderColor: 'var(--primary)', color: selectedCountry === country ? '#fff' : 'var(--primary-dark)', bgcolor: selectedCountry === country ? 'var(--primary)' : 'rgba(255,255,255,0.85)', '&:hover': { bgcolor: selectedCountry === country ? 'var(--primary-dark)' : '#fff' } }}
-            >
-              {country}
-            </Button>
+        <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap', mb: 5 }}>
+          {['wszystkie', ...countries].map((c) => (
+            <Box key={c} component="button" type="button" aria-pressed={selectedCountry === c} onClick={() => setSelectedCountry(c)} sx={pill(selectedCountry === c)}>
+              {c === 'wszystkie' ? 'Wszystkie' : c}
+            </Box>
           ))}
         </Box>
       )}
 
-{objects.length === 0 ? (
-        <Paper
-          elevation={5}
-          className="p-8 bg-white border-2 border-gray-300 rounded-2xl text-center"
-        >
-          <Typography variant="h6" className="text-gray-500">
-            Brak obiektów do wyświetlenia. Obiekty można dodać w panelu administratora.
-          </Typography>
-        </Paper>
+      {objects.length === 0 ? (
+        <Box className="glass" sx={{ p: 6, textAlign: 'center' }}>
+          <Typography sx={{ fontSize: '3rem', mb: 1 }} aria-hidden="true">🏖️</Typography>
+          <Typography sx={{ color: 'var(--ink-dim)' }}>Brak obiektów do wyświetlenia. Obiekty można dodać w panelu administratora.</Typography>
+        </Box>
       ) : (
-        <Grid container spacing={4}>
-
-{filteredObjects.map((obj) => {
+        <Grid container spacing={3}>
+          {filteredObjects.map((obj, i) => {
             const isVoted = votedObjects.includes(obj.id);
             const isVoting = voting[obj.id];
 
             return (
               <Grid item xs={12} md={6} lg={4} key={obj.id}>
-                <Card
-                  elevation={8}
-                  className="h-full flex flex-col rounded-2xl hover:shadow-xl transition-shadow overflow-hidden"
-                  sx={{ border: '2px solid rgba(var(--accent-rgb), 0.55)' }}
+                <Box
+                  className="glass rise-in"
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    animationDelay: `${Math.min(i, 12) * 60}ms`,
+                    transition: 'transform .25s ease, border-color .25s ease',
+                    '&:hover': { transform: 'translateY(-6px)', borderColor: 'rgba(var(--accent-rgb),0.65)' },
+                  }}
                 >
                   {obj.embedCode && (
-                    <Box sx={{ padding: '8px', backgroundColor: '#fbf3e2' }}>
-                      <AirbnbEmbed 
-                        embedCode={obj.embedCode} 
-                        id={obj.id}
-                      />
+                    <Box sx={{ p: 1, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                      <AirbnbEmbed embedCode={obj.embedCode} id={obj.id} />
                     </Box>
                   )}
 
-                  <CardContent className="flex-grow flex flex-col" sx={{ padding: '16px !important' }}>
+                  <Box sx={{ p: 3, flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     {obj.pros && obj.pros.length > 0 && (
-                      <Box className="mb-3">
-                        <Typography variant="subtitle2" className="font-bold text-green-700 mb-1">
-                          ✅ Plusy:
-                        </Typography>
-                        <Box className="flex flex-wrap gap-1">
+                      <Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#7be0a4', mb: 0.75 }}>✅ Plusy</Typography>
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                           {obj.pros.map((pro, idx) => (
-                            <Chip
-                              key={idx}
-                              label={pro}
-                              size="small"
-                              className="bg-green-100 text-green-800"
-                            />
+                            <Chip key={idx} label={pro} size="small" sx={tag('#7be0a4')} />
                           ))}
                         </Box>
                       </Box>
                     )}
 
                     {obj.cons && obj.cons.length > 0 && (
-                      <Box className="mb-3">
-                        <Typography variant="subtitle2" className="font-bold text-red-700 mb-1">
-                          ❌ Minusy:
-                        </Typography>
-                        <Box className="flex flex-wrap gap-1">
+                      <Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#ff9a9a', mb: 0.75 }}>❌ Minusy</Typography>
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                           {obj.cons.map((con, idx) => (
-                            <Chip
-                              key={idx}
-                              label={con}
-                              size="small"
-                              className="bg-red-100 text-red-800"
-                            />
+                            <Chip key={idx} label={con} size="small" sx={tag('#ff9a9a')} />
                           ))}
                         </Box>
                       </Box>
                     )}
 
-                    <Box className="mb-3">
+                    <Box>
                       {obj.price !== null && obj.price !== undefined && (
-                        <Box className="flex items-center mb-1">
-                          <MoneyIcon className="text-green-600 mr-1" />
-                          <Typography variant="body2" className="font-semibold">
-                            Cena: {obj.price.toFixed(2)} PLN
-                          </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, color: 'var(--ink)' }}>
+                          <MoneyIcon sx={{ color: 'var(--gold)' }} />
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>Cena: {obj.price.toFixed(2)} PLN</Typography>
                         </Box>
                       )}
                       {obj.pricePerPerson !== null && obj.pricePerPerson !== undefined && (
-                        <Box className="flex items-center">
-                          <PersonIcon className="text-blue-600 mr-1" />
-                          <Typography variant="body2" className="font-semibold">
-                            Cena za osobę: {obj.pricePerPerson.toFixed(2)} PLN
-                          </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'var(--ink)' }}>
+                          <PersonIcon sx={{ color: 'var(--gold)' }} />
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>Cena za osobę: {obj.pricePerPerson.toFixed(2)} PLN</Typography>
                         </Box>
                       )}
                     </Box>
 
-                    <Box className="mt-auto pt-3">
+                    <Box sx={{ mt: 'auto', pt: 1 }}>
                       {isVoted ? (
                         <Button
                           variant="outlined"
-                          color="error"
                           fullWidth
                           startIcon={<ThumbDownIcon />}
                           onClick={() => handleUnvote(obj.id)}
                           disabled={isVoting}
+                          sx={{ color: '#ff9a9a', borderColor: 'rgba(255,154,154,0.6)', '&:hover': { borderColor: '#ff9a9a', background: 'rgba(255,154,154,0.1)' } }}
                         >
                           {isVoting ? 'Cofanie...' : 'Cofnij głos'}
                         </Button>
                       ) : (
                         <Button
                           variant="contained"
-                          color="primary"
                           fullWidth
                           startIcon={<ThumbUpIcon />}
                           onClick={() => handleVote(obj.id)}
                           disabled={isVoting || !selectedVoterName}
-                          sx={{ bgcolor: 'var(--primary)', '&:hover': { bgcolor: 'var(--primary-dark)' } }}
+                          sx={goldBtn}
                         >
                           {isVoting ? 'Głosowanie...' : 'Głosuj'}
                         </Button>
                       )}
-                      <Typography variant="body2" className="text-center mt-2 text-gray-600">
-                        Głosów: {obj.votesCount || 0}
+                      <Typography variant="body2" sx={{ textAlign: 'center', mt: 1.5, color: 'var(--ink-dim)' }}>
+                        Głosów: <b style={{ color: 'var(--gold)' }}>{obj.votesCount || 0}</b>
                       </Typography>
-                      {selectedVoterName && (
-                        <Typography variant="caption" className="text-center mt-1 text-gray-500">
-                          Głosujesz jako: {selectedVoterName}
-                        </Typography>
-                      )}
                     </Box>
-                  </CardContent>
-</Card>
+                  </Box>
+                </Box>
               </Grid>
             );
           })}

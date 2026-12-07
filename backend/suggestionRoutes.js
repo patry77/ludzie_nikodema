@@ -7,9 +7,13 @@ const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
 const TYPES = ['gra', 'pytanie', 'strona', 'inne'];
+const FILE_RE = /^[a-f0-9-]{36}\.(jpg|png|webp|gif|mp4|webm)$/;
+const KIND = { jpg: 'zdjecie', png: 'zdjecie', webp: 'zdjecie', gif: 'zdjecie', mp4: 'wideo', webm: 'wideo' };
+const MAX_FILES = 6;
 
 module.exports = function registerSuggestionRoutes({ app, isAdminRequest, dataDir }) {
   const FILE = path.join(dataDir, 'suggestions.json');
+  const MEDIA_DIR = path.join(dataDir, 'question-media');
   const attempts = new Map();
 
   const read = async () => {
@@ -40,11 +44,23 @@ module.exports = function registerSuggestionRoutes({ app, isAdminRequest, dataDi
       const tekst = typeof b.tekst === 'string' ? b.tekst.trim() : '';
       const autor = typeof b.autor === 'string' ? b.autor.trim().slice(0, 40) : '';
       const typ = TYPES.includes(b.typ) ? b.typ : 'inne';
-      if (tekst.length < 3) return res.status(400).json({ error: 'Opisz swój pomysł (min. 3 znaki).' });
-      if (tekst.length > 2000) return res.status(400).json({ error: 'Pomysł może mieć maks. 2000 znaków.' });
+      // zalaczniki: pliki wgrane wczesniej przez /api/media/upload (zdjecia i filmy)
+      const uploads = Array.isArray(b.zalaczniki) ? b.zalaczniki.slice(0, MAX_FILES) : [];
+      const zalaczniki = [];
+      for (const u of uploads) {
+        const name = u && typeof u.upload === 'string' ? u.upload : '';
+        const m = FILE_RE.exec(name);
+        if (!m) continue;
+        try {
+          await fs.access(path.join(MEDIA_DIR, name));
+        } catch (e) {
+          return res.status(400).json({ error: 'Nie znaleziono wgranego pliku – wgraj go ponownie' });
+        }
+        zalaczniki.push({ url: `/api/media/${name}`, media: KIND[m[1]] });
+      }
+      if (tekst.length < 3 && !zalaczniki.length) return res.status(400).json({ error: 'Opisz swój pomysł albo dodaj zdjęcie lub film.' });
       const data = await read();
-      if (data.suggestions.length >= 2000) return res.status(400).json({ error: 'Limit propozycji został osiągnięty.' });
-      data.suggestions.push({ id: uuidv4(), typ, tekst, autor, dodano: new Date().toISOString(), zrobione: false });
+      data.suggestions.push({ id: uuidv4(), typ, tekst, autor, ...(zalaczniki.length ? { zalaczniki } : {}), dodano: new Date().toISOString(), zrobione: false });
       await write(data);
       res.json({ success: true });
     } catch (error) {
@@ -73,10 +89,14 @@ module.exports = function registerSuggestionRoutes({ app, isAdminRequest, dataDi
   app.delete('/api/suggestions/:id', async (req, res) => {
     if (!isAdminRequest(req)) return res.status(401).json({ error: 'Brak uprawnień' });
     const data = await read();
-    const before = data.suggestions.length;
+    const gone = data.suggestions.find((x) => x.id === req.params.id);
+    if (!gone) return res.status(404).json({ error: 'Nie znaleziono propozycji' });
     data.suggestions = data.suggestions.filter((x) => x.id !== req.params.id);
-    if (data.suggestions.length === before) return res.status(404).json({ error: 'Nie znaleziono propozycji' });
     await write(data);
+    for (const f of gone.zalaczniki || []) {
+      const name = String(f.url || '').replace('/api/media/', '');
+      if (FILE_RE.test(name)) await fs.unlink(path.join(MEDIA_DIR, name)).catch(() => {});
+    }
     res.json({ success: true });
   });
 };

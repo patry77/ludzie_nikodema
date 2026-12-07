@@ -304,6 +304,13 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
       const files = await fs.readdir(MEDIA_DIR);
       if (!files.length) return;
       const used = new Set((await readQuestions()).questions.map((q) => fileOfLink(q.link)).filter(Boolean));
+      // pliki dolaczone do propozycji tez sa "uzywane"
+      try {
+        const sug = JSON.parse(await fs.readFile(path.join(dataDir, 'suggestions.json'), 'utf8'));
+        for (const s of sug.suggestions || []) for (const f of s.zalaczniki || []) used.add(fileOfLink(f.url));
+      } catch (e) {
+        /* brak propozycji */
+      }
       for (const [k, j] of jobs) if (Date.now() - j.at > 3600 * 1000 && j.state !== 'processing') jobs.delete(k);
       for (const f of files) {
         if (/\.(src|tmp)$/.test(f)) {

@@ -91,7 +91,20 @@ const SuggestionsTab = () => {
                 <FormControlLabel control={<Checkbox size="small" checked={!!s.zrobione} onChange={() => toggleDone(s)} />} label="Zrobione" />
                 <IconButton aria-label="Usuń propozycję" onClick={() => remove(s)}><DeleteIcon /></IconButton>
               </Box>
-              <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{s.tekst}</Typography>
+              {s.tekst && <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{s.tekst}</Typography>}
+              {(s.zalaczniki || []).length > 0 && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 1.5 }}>
+                  {s.zalaczniki.map((f) =>
+                    f.media === 'wideo' ? (
+                      <video key={f.url} src={f.url} controls playsInline style={{ maxWidth: '100%', maxHeight: 260, borderRadius: 8 }} />
+                    ) : (
+                      <a key={f.url} href={f.url} target="_blank" rel="noreferrer">
+                        <img src={f.url} alt="Załącznik propozycji" style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8 }} />
+                      </a>
+                    )
+                  )}
+                </Box>
+              )}
             </CardContent>
           </Card>
         ))}

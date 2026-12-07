@@ -22,7 +22,7 @@ import PageTitle from './components/PageTitle';
 import InstallPrompt from './components/InstallPrompt';
 
 // Strony ze starym, jasnym wygladem dostaja delikatniejsze naroza (patrz index.css)
-const LEGACY_PATHS = ['/admin', '/wakacje', '/propozycje', '/wiki', '/embedtest'];
+const LEGACY_PATHS = ['/admin',  '/wiki', '/embedtest'];
 
 const Shell = () => {
   const { pathname } = useLocation();
