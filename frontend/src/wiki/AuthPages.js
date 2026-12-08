@@ -22,7 +22,7 @@ const AuthShell = ({ title, sub, children }) => (
 // Logowanie. Po zalogowaniu WikiApp sam pokazuje tresc tej samej trasy (albo wraca do ?next=).
 export const LoginPage = () => {
   return (
-    <AuthShell title="Wiki 📚" sub="Wiki jest dostępna tylko dla zatwierdzonych członków. Zaloguj się, żeby czytać i edytować.">
+    <AuthShell title="Logowanie" sub="Zaloguj się kontem, żeby korzystać z wiki, tworzyć teleturnieje, dodawać swoje pytania i obiekty wakacyjne.">
       <LoginForm />
       <Typography sx={{ mt: 3, textAlign: 'center', color: 'var(--ink-dim)' }}>
         Nie masz konta?{' '}

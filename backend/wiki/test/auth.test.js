@@ -30,6 +30,9 @@ async function startServer(dataDir, opts = {}) {
   app.use(express.json());
   const auth = registerWikiAuth({ app, isAdminRequest: (req) => req.headers['x-admin-password'] === ADMIN, dataDir, isPasswordLoginDisabled: opts.isPasswordLoginDisabled });
   app.get('/api/wiki/admin-check', (req, res) => res.json({ admin: auth.adminFromSession(req), count: auth.countActiveAdmins() }));
+  app.get('/api/wiki/session-user', (req, res) => res.json({ user: auth.userFromSession(req) }));
+  app.post('/api/wiki/session-user', (req, res) => res.json({ user: auth.userFromSession(req) }));
+  app.get('/api/wiki/lookup/:id', (req, res) => res.json({ info: auth.lookup(req.params.id) }));
   app.get('/api/wiki/ping', auth.requireUser, (req, res) => res.json({ user: req.wikiUser }));
   app.post('/api/wiki/ping', auth.requireUser, (req, res) => res.json({ ok: true }));
   const server = await new Promise((resolve) => {
@@ -307,7 +310,7 @@ test('admin: brak hasla -> 401; lista (pending na gorze, notatka odszyfrowana, b
   assert.strictEqual(kasia.note, 'Jestem siostrą Nikodema TAJNE123');
   assert.strictEqual(kasia.status, 'pending');
   assert.ok(!JSON.stringify(r.body).includes('scrypt$'), 'hash hasla nie wycieka');
-  assert.deepStrictEqual(Object.keys(kasia).sort(), ['approvedAt', 'createdAt', 'displayName', 'id', 'lastLoginAt', 'note', 'role', 'status', 'username']);
+  assert.deepStrictEqual(Object.keys(kasia).sort(), ['approvedAt', 'avatar', 'createdAt', 'displayName', 'id', 'lastLoginAt', 'note', 'permissions', 'role', 'status', 'username']);
   assert.strictEqual(r.body.users[0].status, 'pending');
   // pending na gorze: po akceptacji jednego z kont lista nadal ma najpierw pending
   r = await a.req('POST', `/api/wiki/admin/users/${kasia.id}/approve`);
@@ -329,7 +332,7 @@ test('logowanie po akceptacji: ciasteczko HttpOnly/SameSite=Lax/Path=/ 30 dni, S
   const c = client(srv);
   let r = await c.req('POST', '/api/wiki/auth/login', { username: 'KASIA.n', password: 'Kasia-ma-kota-7' });
   assert.strictEqual(r.status, 200);
-  assert.deepStrictEqual(Object.keys(r.body.user).sort(), ['displayName', 'id', 'role', 'username']);
+  assert.deepStrictEqual(Object.keys(r.body.user).sort(), ['avatar', 'displayName', 'id', 'permissions', 'role', 'username']);
   assert.strictEqual(r.body.user.username, 'Kasia.N');
   assert.match(r.setCookie, /HttpOnly/);
   assert.match(r.setCookie, /SameSite=Lax/);
@@ -775,6 +778,88 @@ test('import starych plikow wiki-users.json / wiki-sessions.json: hasla, notatki
 });
 
 // ---------- uruchomienie ----------
+
+// ---------- uprawnienia i awatary ----------
+const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const putAvatar = (srv, u, body, type = 'image/png') =>
+  fetch(`${srv.base}/api/wiki/auth/avatar`, { method: 'PUT', headers: { cookie: `wiki_session=${u.c.cookie}`, 'x-wiki-client': '1', 'x-forwarded-for': u.c.ip, 'content-type': type }, body });
+
+test('uprawnienia: nadawane przez admina, widoczne w publicUser i userFromSession; admin ma wszystkie', async () => {
+  const u = await makeActiveUser(srv);
+  const a = admin(srv);
+  assert.deepStrictEqual((await u.c.req('GET', '/api/wiki/auth/me')).body.user.permissions, []);
+  assert.strictEqual((await a.req('POST', `/api/wiki/admin/users/${u.id}/permissions`, { permissions: ['root'] })).status, 400);
+  assert.strictEqual((await a.req('POST', `/api/wiki/admin/users/${u.id}/permissions`, { permissions: 'wakacje' })).status, 400);
+  assert.strictEqual((await a.req('POST', '/api/wiki/admin/users/nie-ma/permissions', { permissions: [] })).status, 404);
+  assert.strictEqual((await client(srv).req('POST', `/api/wiki/admin/users/${u.id}/permissions`, { permissions: ['wakacje'] })).status, 401);
+  const r = await a.req('POST', `/api/wiki/admin/users/${u.id}/permissions`, { permissions: ['wakacje', 'wakacje'] });
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.body.user.permissions, ['wakacje']);
+  assert.deepStrictEqual((await u.c.req('GET', '/api/wiki/auth/me')).body.user.permissions, ['wakacje']);
+  assert.deepStrictEqual((await u.c.req('GET', '/api/wiki/session-user')).body.user.permissions, ['wakacje']);
+  // odebranie
+  await a.req('POST', `/api/wiki/admin/users/${u.id}/permissions`, { permissions: [] });
+  assert.deepStrictEqual((await u.c.req('GET', '/api/wiki/auth/me')).body.user.permissions, []);
+  // administrator ma wszystkie uprawnienia
+  await a.req('POST', `/api/wiki/admin/users/${u.id}/make-admin`);
+  assert.deepStrictEqual((await u.c.req('GET', '/api/wiki/auth/me')).body.user.permissions, ['wakacje']);
+});
+
+test('userFromSession: zapisy (POST) z obcym Origin sa odrzucane, GET dziala', async () => {
+  const u = await makeActiveUser(srv);
+  assert.ok((await u.c.req('GET', '/api/wiki/session-user')).body.user);
+  const host = new URL(srv.base).host;
+  assert.ok((await u.c.req('POST', '/api/wiki/session-user', {}, { origin: `http://${host}` })).body.user);
+  // obcy Origin na /api/wiki zatrzymuje juz csrfGuard (403); userFromSession sam tez odrzuca
+  assert.strictEqual((await u.c.req('POST', '/api/wiki/session-user', {}, { origin: 'https://evil.example' })).status, 403);
+  assert.strictEqual((await client(srv).req('GET', '/api/wiki/session-user')).body.user, null);
+});
+
+test('avatar: wgranie, publiczny odczyt, wersja w adresie, usuniecie; zle pliki odrzucane', async () => {
+  const u = await makeActiveUser(srv);
+  assert.strictEqual((await u.c.req('GET', '/api/wiki/auth/me')).body.user.avatar, null);
+  assert.strictEqual((await fetch(`${srv.base}/api/avatars/${u.id}`)).status, 404);
+  // bez sesji
+  const anon = { c: { cookie: 'x'.repeat(43), ip: freshIp() } };
+  assert.strictEqual((await putAvatar(srv, anon, PNG_1X1)).status, 401);
+  // zly format / za duzy / SVG
+  assert.strictEqual((await putAvatar(srv, u, Buffer.from('to nie jest obraz, tylko tekst'))).status, 415);
+  assert.strictEqual((await putAvatar(srv, u, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'image/svg+xml')).status, 415);
+  assert.strictEqual((await putAvatar(srv, u, Buffer.concat([PNG_1X1, Buffer.alloc(200 * 1024)]))).status, 413);
+  // brak naglowka X-Wiki-Client = CSRF
+  const noCsrf = await fetch(`${srv.base}/api/wiki/auth/avatar`, { method: 'PUT', headers: { cookie: `wiki_session=${u.c.cookie}`, 'content-type': 'image/png' }, body: PNG_1X1 });
+  assert.strictEqual(noCsrf.status, 403);
+  // poprawny
+  const ok = await putAvatar(srv, u, PNG_1X1);
+  assert.strictEqual(ok.status, 200);
+  const user = (await ok.json()).user;
+  assert.ok(user.avatar.startsWith(`/api/avatars/${u.id}?v=`) && /=\d+$/.test(user.avatar), user.avatar);
+  const img = await fetch(srv.base + user.avatar); // publiczny
+  assert.strictEqual(img.status, 200);
+  assert.strictEqual(img.headers.get('content-type'), 'image/png');
+  assert.strictEqual(img.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(img.headers.get('cache-control'), /immutable/);
+  assert.ok(Buffer.from(await img.arrayBuffer()).equals(PNG_1X1));
+  assert.strictEqual((await fetch(`${srv.base}/api/avatars/../../etc/passwd`)).status, 404);
+  assert.strictEqual((await fetch(`${srv.base}/api/avatars/not-a-uuid`)).status, 404);
+  // lookup (autor obiektu): nazwa i awatar, bez loginu
+  const info = (await client(srv).req('GET', `/api/wiki/lookup/${u.id}`)).body.info;
+  assert.deepStrictEqual(Object.keys(info).sort(), ['avatar', 'name']);
+  // usuniecie
+  const del = await u.c.req('DELETE', '/api/wiki/auth/avatar');
+  assert.strictEqual(del.status, 200);
+  assert.strictEqual(del.body.user.avatar, null);
+  assert.strictEqual((await fetch(`${srv.base}/api/avatars/${u.id}`)).status, 404);
+});
+
+test('avatar znika razem z kontem (usuniecie konta przez admina)', async () => {
+  const u = await makeActiveUser(srv);
+  await putAvatar(srv, u, PNG_1X1);
+  assert.strictEqual((await fetch(`${srv.base}/api/avatars/${u.id}`)).status, 200);
+  assert.strictEqual((await admin(srv).req('DELETE', `/api/wiki/admin/users/${u.id}`)).status, 200);
+  assert.strictEqual((await fetch(`${srv.base}/api/avatars/${u.id}`)).status, 404);
+});
+
 (async () => {
   let passed = 0;
   let failed = 0;

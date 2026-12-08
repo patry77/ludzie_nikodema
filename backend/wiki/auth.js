@@ -64,8 +64,30 @@ function parseDisplayName(raw, fallback) {
   return { value: v || fallback };
 }
 
+// Uprawnienia nadawane w panelu admina (administrator ma wszystkie): wakacje = dodawanie obiektow na stronie Wakacje
+const PERMISSIONS = ['wakacje'];
+const permissionsOf = (u) => (u.role === 'admin' ? PERMISSIONS.slice() : Array.isArray(u.permissions) ? u.permissions.filter((p) => PERMISSIONS.includes(p)) : []);
+const AVATAR_MAX = 150 * 1024;
+
+// Rozpoznanie obrazu po zawartosci (JPEG/PNG/WebP); SVG i GIF nie sa dozwolone
+function sniffAvatar(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
 function publicUser(u) {
-  return u ? { id: u.id, username: u.username, displayName: u.displayName || u.username, role: u.role === 'admin' ? 'admin' : 'user' } : null;
+  if (!u) return null;
+  return {
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName || u.username,
+    role: u.role === 'admin' ? 'admin' : 'user',
+    permissions: permissionsOf(u),
+    avatar: u.avatarV ? `/api/avatars/${u.id}?v=${u.avatarV}` : null,
+  };
 }
 
 function parseCookies(header) {
@@ -113,6 +135,12 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
          refreshed_at INTEGER NOT NULL
        );
        CREATE INDEX wiki_sessions_user ON wiki_sessions(user_id);`,
+      // awatary uzytkownikow (male obrazy; plik wskazuje wersja avatarV w rekordzie konta)
+      `CREATE TABLE wiki_avatars (
+         user_id TEXT PRIMARY KEY REFERENCES wiki_users(id) ON DELETE CASCADE,
+         mime TEXT NOT NULL,
+         data BLOB NOT NULL
+       );`,
     ]);
     q = {
       userById: db.prepare('SELECT data FROM wiki_users WHERE id = ?'),
@@ -133,6 +161,9 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
         'DELETE FROM wiki_sessions WHERE token_hash IN (SELECT token_hash FROM wiki_sessions WHERE user_id = ? ORDER BY refreshed_at DESC, rowid DESC LIMIT -1 OFFSET ?)'
       ),
       killSessions: db.prepare('DELETE FROM wiki_sessions WHERE user_id = ? AND token_hash <> ?'),
+      avatarGet: db.prepare('SELECT mime, data FROM wiki_avatars WHERE user_id = ?'),
+      avatarSet: db.prepare('INSERT OR REPLACE INTO wiki_avatars(user_id, mime, data) VALUES(?, ?, ?)'),
+      avatarDel: db.prepare('DELETE FROM wiki_avatars WHERE user_id = ?'),
       expireSessions: db.prepare('DELETE FROM wiki_sessions WHERE ? - refreshed_at >= ? OR ? - created_at >= ?'),
     };
     importLegacy();
@@ -572,6 +603,69 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     }
   });
 
+  // ---------- Avatar ----------
+  // Obraz wgrywany jako surowe bajty (przegladarka zmniejsza go do ~256x256); zapis i usuniecie tylko dla wlasnego konta
+  const express = require('express');
+  const avatarBody = (req, res, next) =>
+    express.raw({ type: () => true, limit: AVATAR_MAX })(req, res, (err) => {
+      if (!err) return next();
+      res.status(err.type === 'entity.too.large' ? 413 : 400).json({ error: err.type === 'entity.too.large' ? 'Awatar jest za duży (maks. 150 KB)' : 'Nieprawidłowe dane' });
+    });
+
+  app.put('/api/wiki/auth/avatar', requireUser, avatarBody, async (req, res) => {
+    try {
+      const mime = sniffAvatar(req.body);
+      if (!mime) return res.status(415).json({ error: 'Nieobsługiwany format. Dozwolone: JPG, PNG, WebP' });
+      const id = req.wikiUser.id;
+      await mutateUsers(() => {
+        const u = findById(id);
+        if (!u) return;
+        q.avatarSet.run(id, mime, req.body);
+        u.avatarV = Date.now();
+        saveUser(u);
+      });
+      res.json({ user: publicUser(findById(id)) });
+    } catch (e) {
+      fail500(res, e, 'avatar');
+    }
+  });
+
+  app.delete('/api/wiki/auth/avatar', requireUser, async (req, res) => {
+    try {
+      const id = req.wikiUser.id;
+      await mutateUsers(() => {
+        const u = findById(id);
+        if (!u) return;
+        q.avatarDel.run(id);
+        delete u.avatarV;
+        saveUser(u);
+      });
+      res.json({ user: publicUser(findById(id)) });
+    } catch (e) {
+      fail500(res, e, 'avatar-delete');
+    }
+  });
+
+  // Publiczny odczyt awatara (wyswietlany m.in. przy obiektach na stronie Wakacje); nazwa pliku = UUID konta
+  app.get('/api/avatars/:id', (req, res) => {
+    try {
+      if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).end();
+      ensureDb();
+      const row = q.avatarGet.get(req.params.id);
+      if (!row) return res.status(404).end();
+      res.set({
+        'Content-Type': row.mime,
+        'Content-Length': String(row.data.length),
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': req.query.v ? 'public, max-age=604800, immutable' : 'public, max-age=300', // adres z ?v=<wersja> mozna cache'owac dlugo
+      });
+      res.end(row.data);
+    } catch (e) {
+      res.status(404).end();
+    }
+  });
+
   // ---------- Admin (naglowek x-admin-password) ----------
   const requireAdmin = (req, res, next) => {
     if (!isAdminRequest(req)) return res.status(401).json({ error: 'Brak uprawnień. Zaloguj się ponownie do panelu.' });
@@ -583,6 +677,8 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     displayName: u.displayName || u.username,
     status: u.status,
     role: u.role === 'admin' ? 'admin' : 'user',
+    permissions: permissionsOf(u),
+    avatar: u.avatarV ? `/api/avatars/${u.id}?v=${u.avatarV}` : null,
     note: u.noteEnc ? cu.decrypt(u.noteEnc, key) ?? '(nie można odszyfrować)' : '',
     createdAt: u.createdAt,
     approvedAt: u.approvedAt || null,
@@ -633,6 +729,28 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
       return true;
     },
   };
+
+  // Uprawnienia konta (np. dodawanie obiektow na stronie Wakacje): { permissions: ['wakacje'] }
+  app.post('/api/wiki/admin/users/:id/permissions', requireAdmin, async (req, res) => {
+    try {
+      const list = bodyOf(req).permissions;
+      if (!Array.isArray(list) || list.some((p) => typeof p !== 'string' || !PERMISSIONS.includes(p))) {
+        return res.status(400).json({ error: 'Nieznane uprawnienie' });
+      }
+      const next = [...new Set(list)];
+      const found = await mutateUsers(() => {
+        const u = findById(req.params.id);
+        if (!u) return false;
+        u.permissions = next;
+        saveUser(u);
+        return true;
+      });
+      if (!found) return res.status(404).json({ error: 'Nie znaleziono konta' });
+      res.json({ user: adminView(findById(req.params.id)) });
+    } catch (e) {
+      fail500(res, e, 'admin permissions');
+    }
+  });
 
   app.post('/api/wiki/admin/users/:id/:action', requireAdmin, async (req, res, next) => {
     const { id, action } = req.params;
@@ -717,6 +835,16 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     closeWikiDb(dataDir);
   }
 
+  // Dane publiczne konta po ID (nazwa wyswietlana i awatar) - np. autor obiektu na stronie Wakacje
+  function lookup(id) {
+    try {
+      const u = findById(id);
+      return u && u.status === 'active' ? { name: u.displayName || u.username, avatar: u.avatarV ? `/api/avatars/${u.id}?v=${u.avatarV}` : null } : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ---------- Administrator panelu przez konto ----------
   const countActiveAdmins = () => {
     try {
@@ -761,7 +889,7 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     return publicUser(s.user);
   }
 
-  return { requireUser, publicUser, csrfGuard, flush, close, shutdown, adminFromSession, userFromSession: (req) => userFromSession(req, false), countActiveAdmins };
+  return { requireUser, publicUser, csrfGuard, flush, close, shutdown, adminFromSession, userFromSession: (req) => userFromSession(req, false), lookup, countActiveAdmins };
 };
 
 module.exports.passwordProblem = passwordProblem;

@@ -19,7 +19,7 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // bez I i O (mylace z 1 i 0)
 const BOT_NAMES = ['Ania', 'Bartek', 'Celina', 'Darek', 'Ewa', 'Franek', 'Gosia', 'Heniek', 'Iza', 'Janek'];
 const JOIN_LIMIT_PER_10_MIN = 40;
 
-module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestions, dataDir }) {
+module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = () => null, readQuestions, dataDir }) {
   const FILE = path.join(dataDir, 'games.json');
   const PHOTO_DIR = path.join(dataDir, 'game-photos');
   const games = new Map();
@@ -278,14 +278,13 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
 
   const fail = (res, status, message) => res.status(status).json({ error: message });
 
-  // Panel gier (/teleturniej/gry, prowadzacy, edytor pytan) jest domyslnie otwarty - strona jest prywatna, dla znajomych.
-  // Aby znowu wymagac hasla administratora, ustaw na serwerze GAMES_REQUIRE_PASSWORD=1.
-  const gamesOpen = process.env.GAMES_REQUIRE_PASSWORD !== '1';
-  const isHostRequest = (req) => gamesOpen || isAdminRequest(req);
+  // Tworzenie, prowadzenie i usuwanie gier oraz edytor pytan wymagaja zalogowania (konto wiki) albo sesji administratora.
+  // Dolaczanie do gier, widok TV i widok gracza sa otwarte dla niezalogowanych.
+  const isHostRequest = (req) => !!getUser(req) || isAdminRequest(req);
 
   const requireAdmin = (req, res) => {
     if (isHostRequest(req)) return true;
-    fail(res, 401, 'Brak uprawnień. Zaloguj się do panelu administracyjnego.');
+    res.status(401).json({ error: 'Zaloguj się, aby tworzyć i prowadzić gry.', code: 'login' });
     return false;
   };
 

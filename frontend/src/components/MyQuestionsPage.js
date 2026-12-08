@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, Chip, Container, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import StageBackdrop from '../quiz/StageBackdrop';
 import MarqueeSign from '../quiz/MarqueeSign';
+import { QuizNav } from '../quiz/QuizPages';
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
 const LETTERS = ['a', 'b', 'c', 'd'];
@@ -206,21 +207,17 @@ ${q.pytanie}`)) return;
       <StageBackdrop variant="soft" />
       <Container maxWidth="md" sx={{ position: 'relative', zIndex: 20, py: { xs: 4, md: 6 } }}>
         <MarqueeSign kicker="📝 Twoje pytania 📝" title="MOJE PYTANIA" sx={{ mb: { xs: 3, md: 4 } }} />
-        <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-          <Button component={RouterLink} to="/teleturniej" variant="outlined" sx={{ color: '#fff', borderColor: 'rgba(255,255,255,0.6)', background: 'rgba(5,15,70,0.7)' }}>
-            ← Dodaj nowe pytanie
-          </Button>
-        </Box>
+        <QuizNav current="moje" />
 
         {state.loading && <Typography sx={{ color: '#fff' }}>Wczytywanie…</Typography>}
         {state.error && <Alert severity="error">{state.error}</Alert>}
         {state.needLogin && (
           <Alert severity="info">
-            Aby zobaczyć i edytować swoje pytania, zaloguj się na swoje konto w{' '}
-            <RouterLink to="/wiki" style={{ color: 'inherit', fontWeight: 700 }}>
-              wiki
-            </RouterLink>
-            , a potem wróć tutaj. Pytania dodane po zalogowaniu zapisują się na Twoim koncie (starsze, dodane anonimowo, nie są do niego przypisane).
+            Aby zobaczyć i edytować swoje pytania,{' '}
+            <RouterLink to="/wiki/logowanie?next=%2Fteleturniej%2Fmoje" style={{ color: 'inherit', fontWeight: 700 }}>
+              zaloguj się
+            </RouterLink>{' '}
+            na swoje konto. Pytania dodane po zalogowaniu zapisują się na Twoim koncie (starsze, dodane anonimowo, nie są do niego przypisane).
           </Alert>
         )}
         {saved && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>Zmiany zapisane.</Alert>}

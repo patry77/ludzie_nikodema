@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Box, TextField, Typography } from '@mui/material';
 import { api } from './wikiApi';
 import { PasswordField, useWikiAuth } from './WikiAuth';
+import UserAvatar from '../components/UserAvatar';
+import { PhotoPicker } from '../quiz/Avatar';
 import { setWikiTitle } from './PageView';
 import { alertSx, Card, dangerButtonSx, fieldSx, GhostButton, GoldButton, linkSx, PageHeading } from './wikiUi';
 
@@ -22,6 +24,7 @@ const AccountPage = () => {
   const [pw, setPw] = useState({ current: '', next: '', next2: '' });
   const [pwMsg, setPwMsg] = useState(null);
   const [busy, setBusy] = useState('');
+  const [avatarMsg, setAvatarMsg] = useState(null);
 
   useEffect(() => setWikiTitle('Moje konto'), []);
 
@@ -35,6 +38,36 @@ const AccountPage = () => {
       setNameMsg({ ok: true, text: 'Zapisano.' });
     } catch (err) {
       setNameMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  // Zdjecie jest zmniejszane do 256x256 JPEG w przegladarce (PhotoPicker), a tu wysylane jako surowe bajty
+  const saveAvatar = async (dataUrl) => {
+    setAvatarMsg(null);
+    setBusy('avatar');
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const d = await api('/auth/avatar', { method: 'PUT', raw: blob });
+      updateUser(d.user);
+      setAvatarMsg({ ok: true, text: 'Awatar zapisany.' });
+    } catch (err) {
+      setAvatarMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarMsg(null);
+    setBusy('avatar');
+    try {
+      const d = await api('/auth/avatar', { method: 'DELETE' });
+      updateUser(d.user);
+      setAvatarMsg({ ok: true, text: 'Awatar usunięty.' });
+    } catch (err) {
+      setAvatarMsg({ ok: false, text: err.message });
     } finally {
       setBusy('');
     }
@@ -74,6 +107,21 @@ const AccountPage = () => {
           <Box component={Link} to="/admin" sx={linkSx}>🔐 Panel administratora</Box>
         </Typography>
       )}
+
+      <Section title="Awatar">
+        <Box sx={{ display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'wrap' }}>
+          <UserAvatar user={user} size={96} />
+          <Box sx={{ flex: '1 1 240px' }}>
+            <Typography sx={{ color: 'var(--ink-dim)', mb: 1.5 }}>
+              Zdjęcie widoczne w menu konta i przy dodanych przez Ciebie obiektach. Zmniejszymy je automatycznie.
+            </Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-start' }}>
+              <PhotoPicker onPick={saveAvatar} onRemove={removeAvatar} hasPhoto={!!user.avatar} busy={busy === 'avatar'} compact />
+            </Box>
+          </Box>
+        </Box>
+        {avatarMsg && <Alert severity={avatarMsg.ok ? 'success' : 'error'} sx={{ ...alertSx, mt: 1.5 }}>{avatarMsg.text}</Alert>}
+      </Section>
 
       <Section title="Wyświetlana nazwa">
         <Box component="form" onSubmit={saveName} sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-start' }}>

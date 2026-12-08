@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Checkbox, Container, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Slider, TextField, Typography } from '@mui/material';
 import { SOUND_LIST, isAudioUnlocked, playSound, setMasterVolume, unlockAudio } from './sound';
 import GameTv from './GameTv';
@@ -26,8 +26,9 @@ import KlamczuchTv from '../klamczuch/KlamczuchTv';
 import KlamczuchHost from '../klamczuch/KlamczuchHost';
 import KlamczuchPlayer from '../klamczuch/KlamczuchPlayer';
 import { KlamczuchCard } from '../klamczuch/KlamczuchPages';
-import { api, clearStoredPlayer, getStoredPlayer, hasAdminSession, isBankSource, setStoredPlayer, useGameState } from './quizApi';
+import { api, clearStoredPlayer, getStoredPlayer, isBankSource, setStoredPlayer, useGameState } from './quizApi';
 import PoolPicker, { estimatePool } from './PoolPicker';
+import { useWikiAuth } from '../wiki/WikiAuth';
 
 // Nazwy trybow (lista gier, ekran dolaczania) i komponenty widokow dla trybow "imprezowych"
 const FORMAT_NAMES = { 'jeden-z-dziesieciu': '1 z 10', familiada: 'Familiada', kahoot: 'Kahoot', ogniwo: 'Najsłabsze ogniwo', klamczuch: 'Kłamczuch' };
@@ -44,10 +45,14 @@ const fieldSx = {
 };
 
 // Pasek nawigacji miedzy podstronami teleturnieju
+// Zakladki "Moje pytania" i "Gry" (tworzenie gier) widzi tylko zalogowany; dolaczac do gier moze kazdy
 export const QuizNav = ({ current }) => {
+  const auth = useWikiAuth();
+  const loggedIn = !!auth && auth.status === 'user';
   const items = [
     { to: '/teleturniej', key: 'pytania', label: '➕ Dodaj pytania' },
-    { to: '/teleturniej/gry', key: 'gry', label: '🎮 Gry' },
+    ...(loggedIn ? [{ to: '/teleturniej/moje', key: 'moje', label: '📝 Moje pytania' }] : []),
+    ...(loggedIn ? [{ to: '/teleturniej/gry', key: 'gry', label: '🎮 Gry' }] : []),
     { to: '/teleturniej/dolacz', key: 'dolacz', label: '📱 Dołącz do gry' },
   ];
   return (
@@ -71,51 +76,27 @@ export const QuizNav = ({ current }) => {
   );
 };
 
-// Wymaga sesji administratora (to samo logowanie co w panelu admina)
-const AdminGateInner = ({ children }) => {
-  const [ok, setOk] = useState(hasAdminSession());
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+// Tworzenie, prowadzenie i usuwanie gier wymaga zalogowania (konto wiki). Dolaczanie do gry, widok TV i telefon gracza sa otwarte.
+const LoginPrompt = ({ next }) => (
+  <Container maxWidth="xs" sx={{ py: 8, position: 'relative', zIndex: 20 }}>
+    <StageBackdrop variant="soft" />
+    <Box className="glass pop-in" sx={{ p: 4, display: 'grid', gap: 2, textAlign: 'center' }}>
+      <Typography variant="h5" sx={{ color: 'var(--gold)' }}>🔐 Tylko dla zalogowanych</Typography>
+      <Typography sx={{ color: 'var(--ink-dim)' }}>Tworzyć i prowadzić gry mogą tylko zalogowani. Do gry dołączysz bez konta, kodem od prowadzącego.</Typography>
+      <Button component={Link} to={`/wiki/logowanie?next=${encodeURIComponent(next || '/teleturniej/gry')}`} variant="contained">Zaloguj się</Button>
+      <Button component={Link} to="/wiki/rejestracja" variant="outlined" sx={{ color: 'var(--ink)' }}>Załóż konto</Button>
+      <Button component={Link} to="/teleturniej/dolacz" sx={{ color: 'var(--gold)' }}>📱 Dołącz do gry kodem</Button>
+    </Box>
+  </Container>
+);
 
-  if (ok) return children;
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    const res = await api('/admin/login', { method: 'POST', body: { password } });
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.data.error || 'Nie udało się zalogować');
-      setPassword('');
-      return;
-    }
-    try {
-      sessionStorage.setItem('adminAuth', 'true');
-      sessionStorage.setItem('adminPass', password);
-    } catch (err) {
-      /* ignorujemy */
-    }
-    setOk(true);
-  };
-
-  return (
-    <Container maxWidth="xs" sx={{ py: 8, position: 'relative', zIndex: 20 }}>
-      <StageBackdrop variant="soft" />
-      <Box component="form" onSubmit={submit} className="glass pop-in" sx={{ p: 4, display: 'grid', gap: 2 }}>
-        <Typography variant="h5" sx={{ color: 'var(--gold)' }}>🔐 Panel prowadzącego</Typography>
-        <Typography sx={{ color: 'var(--ink-dim)' }}>Tę stronę obsługuje prowadzący – podaj hasło administratora.</Typography>
-        <TextField type="password" label="Hasło" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} sx={fieldSx} error={!!error} helperText={error || ' '} />
-        <Button type="submit" variant="contained" disabled={busy || !password}>{busy ? 'Logowanie...' : 'Zaloguj'}</Button>
-      </Box>
-    </Container>
-  );
+const AdminGate = ({ children }) => {
+  const auth = useWikiAuth();
+  const location = useLocation();
+  if (!auth || auth.status === 'loading') return <Loading />;
+  if (auth.status !== 'user') return <LoginPrompt next={location.pathname} />;
+  return children;
 };
-
-// Panel gier jest otwarty (strona prywatna). Zeby wrocic do hasla: GAMES_OPEN = false oraz GAMES_REQUIRE_PASSWORD=1 na serwerze.
-const GAMES_OPEN = true;
-const AdminGate = ({ children }) => (GAMES_OPEN ? children : <AdminGateInner>{children}</AdminGateInner>);
 
 const Loading = ({ text = 'Ładowanie...' }) => (
   <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)', py: 10, position: 'relative', zIndex: 20 }}>{text}</Typography>

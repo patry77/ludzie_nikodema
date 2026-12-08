@@ -2,7 +2,7 @@
 // zadna tresc nie jest pobierana, dopoki GET /api/wiki/auth/me nie potwierdzi sesji.
 import React from 'react';
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
-import { WikiAuthProvider, useWikiAuth } from './WikiAuth';
+import { useWikiAuth } from './WikiAuth';
 import { WikiDataProvider } from './wikiData';
 import WikiLayout from './WikiLayout';
 import { LoginPage, RegisterPage } from './AuthPages';
@@ -21,11 +21,11 @@ const NotFound = () => (
   </Card>
 );
 
-// Zalogowany na /wiki/logowanie?next=... -> wracamy tam, skad przyszedl (tylko sciezki /wiki)
+// Zalogowany na /wiki/logowanie?next=... -> wracamy tam, skad przyszedl (tylko sciezki wewnatrz strony)
 const AfterLogin = () => {
   const [params] = useSearchParams();
   const next = params.get('next') || '';
-  return <Navigate to={/^\/wiki(\/|$)/.test(next) ? next : '/wiki'} replace />;
+  return <Navigate to={/^\/(?!\/)[A-Za-z0-9_\-./?=&%#]{0,300}$/.test(next) ? next : '/wiki'} replace />;
 };
 
 const WikiRoutes = () => {
@@ -69,10 +69,7 @@ const WikiRoutes = () => {
   );
 };
 
-const WikiApp = () => (
-  <WikiAuthProvider>
-    <WikiRoutes />
-  </WikiAuthProvider>
-);
+// Stan logowania zapewnia WikiAuthProvider z App.js (wspolny z navbarem)
+const WikiApp = () => <WikiRoutes />;
 
 export default WikiApp;

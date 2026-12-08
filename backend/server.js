@@ -184,6 +184,11 @@ function isAdminRequest(req) {
   return adminVia(req) !== null;
 }
 
+// Konto wiki zalogowane w tej przegladarce (null gdy brak sesji); przy zapisach sprawdza tez Origin (CSRF)
+function wikiUserOf(req) {
+  return wikiAuthRef ? wikiAuthRef.userFromSession(req) : null;
+}
+
 // Middleware: trasy panelu administratora (haslo w naglowku albo sesja konta administratora)
 function adminOnly(req, res, next) {
   if (isAdminRequest(req)) return next();
@@ -420,6 +425,7 @@ if (require('fs').existsSync(path.join(__dirname, 'wiki', 'wikiRoutes.js'))) {
 require('./games/gameRoutes')({
   app,
   isAdminRequest,
+  getUser: wikiUserOf,
   readQuestions,
   dataDir: path.join(__dirname, 'data'),
 });
@@ -1347,8 +1353,11 @@ app.get('/api/airbnb', async (req, res) => {
         ? parseFloat((obj.price / votersCount).toFixed(2))
         : obj.pricePerPerson;
       
+      // autor obiektu dodanego przez uzytkownika: aktualna nazwa i awatar z konta (bez loginu)
+      const owner = obj.addedBy && wikiAuthRef ? wikiAuthRef.lookup(obj.addedBy.id) : null;
       return {
         ...obj,
+        addedBy: obj.addedBy ? { id: obj.addedBy.id, name: owner ? owner.name : 'Użytkownik', avatar: owner ? owner.avatar : null } : undefined,
         votesCount: votes.length,
         pricePerPerson: pricePerPerson
       };
@@ -1361,10 +1370,32 @@ app.get('/api/airbnb', async (req, res) => {
   }
 });
 
-// Add Airbnb object (admin only - should be protected by password)
-app.post('/api/airbnb', adminOnly, async (req, res) => {
+// Obiekty Airbnb: administrator albo uzytkownik z uprawnieniem "wakacje" (nadawanym w panelu admina)
+const MAX_AIRBNB_PER_USER = 20;
+const MAX_AIRBNB_TOTAL = 150;
+function airbnbActor(req, res, next) {
+  if (isAdminRequest(req)) {
+    req.airbnbActor = { admin: true };
+    return next();
+  }
+  const user = wikiUserOf(req);
+  if (user && Array.isArray(user.permissions) && user.permissions.includes('wakacje')) {
+    req.airbnbActor = { admin: false, user };
+    return next();
+  }
+  res.status(401).json({ error: 'Brak uprawnień do dodawania obiektów. Zaloguj się kontem z uprawnieniem do Wakacji.' });
+}
+const airbnbOwns = (actor, obj) => actor.admin || (obj.addedBy && obj.addedBy.id === actor.user.id);
+// zdjecie podane recznie przez uzytkownika: tylko z CDN Airbnb
+const airbnbCdnImage = (v) => (/^https:\/\/[a-z0-9-]+\.muscache\.com\//i.test(safeImageUrl(v)) ? safeImageUrl(v) : '');
+
+// Add Airbnb object
+app.post('/api/airbnb', airbnbActor, async (req, res) => {
   try {
     const { embedCode: embedRaw, link, pros, cons, price, pricePerPerson, country } = req.body;
+    const actor = req.airbnbActor;
+    // surowy kod embed (HTML) tylko od administratora - uzytkownicy dodaja obiekty samym linkiem
+    if (!actor.admin && embedRaw) return res.status(403).json({ error: 'Dodaj obiekt samym linkiem do oferty Airbnb.' });
     const embedCode = typeof embedRaw === 'string' ? embedRaw : '';
 
     // Oferta z samego linku: pobieramy nazwe i zdjecie z publicznej strony (nic nie jest wstawiane jako HTML)
@@ -1390,7 +1421,7 @@ app.post('/api/airbnb', adminOnly, async (req, res) => {
     }
     // reczne nadpisanie (np. gdy Airbnb nie oddalo danych)
     name = shortText(req.body.name, 200) || name;
-    imageUrl = safeImageUrl(req.body.imageUrl) || imageUrl;
+    imageUrl = (actor.admin ? safeImageUrl(req.body.imageUrl) : airbnbCdnImage(req.body.imageUrl)) || imageUrl;
     
     // Try to extract URL from iframe src
     const iframeMatch = listing ? null : embedCode.match(/<iframe[^>]*src=["']([^"']+)["']/i);
@@ -1433,9 +1464,14 @@ app.post('/api/airbnb', adminOnly, async (req, res) => {
 
     const data = await readAirbnbData();
     const objects = data.objects || [];
+    if (objects.length >= MAX_AIRBNB_TOTAL) return res.status(409).json({ error: 'Osiągnięto limit obiektów na stronie.' });
+    if (!actor.admin && objects.filter((o) => o.addedBy && o.addedBy.id === actor.user.id).length >= MAX_AIRBNB_PER_USER) {
+      return res.status(409).json({ error: `Możesz dodać maksymalnie ${MAX_AIRBNB_PER_USER} obiektów.` });
+    }
     
     const newObject = {
       id: uuidv4(),
+      ...(actor.admin ? {} : { addedBy: { id: actor.user.id } }),
       name: name || '',
       subtitle: subtitle || '',
       url: url || '',
@@ -1460,7 +1496,7 @@ app.post('/api/airbnb', adminOnly, async (req, res) => {
 });
 
 // Update Airbnb object
-app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
+app.put('/api/airbnb/:id', airbnbActor, async (req, res) => {
   try {
     const { embedCode, link, pros, cons, price, pricePerPerson, country } = req.body;
     
@@ -1471,6 +1507,9 @@ app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
     if (objectIndex === -1) {
       return res.status(404).json({ error: 'Obiekt nie znaleziony' });
     }
+    const actor = req.airbnbActor;
+    if (!airbnbOwns(actor, objects[objectIndex])) return res.status(403).json({ error: 'Możesz edytować tylko własne obiekty.' });
+    if (!actor.admin && (embedCode || req.body.removeEmbed)) return res.status(403).json({ error: 'Kod embed może zmieniać tylko administrator.' });
 
     // Nowy link (albo `refresh: true`) = ponowne pobranie nazwy i zdjecia z Airbnb
     let linkPatch = {};
@@ -1487,7 +1526,7 @@ app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
     }
     if (req.body.name !== undefined) linkPatch.name = shortText(req.body.name, 200);
     if (req.body.imageUrl === '') linkPatch.imageUrl = '';
-    else if (safeImageUrl(req.body.imageUrl)) linkPatch.imageUrl = safeImageUrl(req.body.imageUrl);
+    else if ((actor.admin ? safeImageUrl : airbnbCdnImage)(req.body.imageUrl)) linkPatch.imageUrl = (actor.admin ? safeImageUrl : airbnbCdnImage)(req.body.imageUrl);
 
     // Extract URL from embedCode if provided
     let url = objects[objectIndex].url || '';
@@ -1535,9 +1574,11 @@ app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
 });
 
 // Delete Airbnb object
-app.delete('/api/airbnb/:id', adminOnly, async (req, res) => {
+app.delete('/api/airbnb/:id', airbnbActor, async (req, res) => {
   try {
     const data = await readAirbnbData();
+    const target = (data.objects || []).find(obj => obj.id === req.params.id);
+    if (target && !airbnbOwns(req.airbnbActor, target)) return res.status(403).json({ error: 'Możesz usuwać tylko własne obiekty.' });
     const objects = (data.objects || []).filter(obj => obj.id !== req.params.id);
     await writeAirbnbData({ objects });
     

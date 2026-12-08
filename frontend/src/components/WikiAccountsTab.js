@@ -226,6 +226,31 @@ const WikiAccountsTab = ({ onAuthChange }) => {
                 {u.note && (
                   <Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontStyle: 'italic' }}>„{u.note}”</Typography>
                 )}
+                {u.status === 'active' && (
+                  <Box sx={{ mt: 1.25, display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>Uprawnienia:</Typography>
+                    {u.role === 'admin' ? (
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>administrator ma wszystkie</Typography>
+                    ) : (
+                      <Box component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, cursor: busy ? 'wait' : 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={(u.permissions || []).includes('wakacje')}
+                          disabled={busy}
+                          onChange={(e) =>
+                            call(
+                              u,
+                              '/permissions',
+                              { body: { permissions: e.target.checked ? [...new Set([...(u.permissions || []), 'wakacje'])] : (u.permissions || []).filter((p) => p !== 'wakacje') } },
+                              e.target.checked ? `${u.username} może teraz dodawać obiekty na stronie Wakacje.` : `${u.username} nie może już dodawać obiektów na stronie Wakacje.`
+                            )
+                          }
+                        />
+                        <Typography variant="body2">🏖️ Wakacje – dodawanie obiektów</Typography>
+                      </Box>
+                    )}
+                  </Box>
+                )}
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
                   {(u.status === 'pending' || u.status === 'rejected') && (
                     <Button size="small" variant="contained" disabled={busy} onClick={() => act(u, 'approve', null, `Zaakceptowano konto ${u.username}.`)}>Akceptuj</Button>

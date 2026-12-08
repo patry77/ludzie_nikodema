@@ -19,6 +19,7 @@ import {
   ListItem,
   ListItemButton,
   ListItemText,
+  TextField,
 } from '@mui/material';
 import {
   ThumbUp as ThumbUpIcon,
@@ -28,7 +29,11 @@ import {
   CheckCircle as CheckCircleIcon,
   Close as CloseIcon,
   Edit as EditIcon,
+  Add as AddIcon,
+  DeleteOutline as DeleteIcon,
 } from '@mui/icons-material';
+import { useWikiAuth } from '../wiki/WikiAuth';
+import UserAvatar from './UserAvatar';
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
 
@@ -171,6 +176,18 @@ const WakacjePage = () => {
   const [voters, setVoters] = useState([]);
   const [selectedVoterName, setSelectedVoterName] = useState('');
   const [showVoterDialog, setShowVoterDialog] = useState(false);
+
+  // Zalogowany uzytkownik z uprawnieniem "wakacje" (nadawanym w panelu admina) moze dodawac obiekty i zarzadzac swoimi
+  const auth = useWikiAuth();
+  const me = auth && auth.status === 'user' ? auth.user : null;
+  const canAdd = !!me && (me.role === 'admin' || (me.permissions || []).includes('wakacje'));
+  const emptyForm = { link: '', name: '', price: '', country: '', pros: '', cons: '' };
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const setField = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   // Load selected voter name from cookie
   useEffect(() => {
@@ -332,6 +349,80 @@ const WakacjePage = () => {
     setSnackbar({ ...snackbar, open: false });
   };
 
+  const canManage = (obj) => !!me && (me.role === 'admin' || (canAdd && !!obj.addedBy && obj.addedBy.id === me.id));
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const openEdit = (obj) => {
+    setEditing(obj);
+    setForm({
+      link: obj.url || '',
+      name: obj.name || '',
+      price: obj.price ? String(obj.price) : '',
+      country: obj.country || '',
+      pros: (obj.pros || []).join('\n'),
+      cons: (obj.cons || []).join('\n'),
+    });
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const saveObject = async () => {
+    const link = form.link.trim();
+    if (!editing && !link) return setFormError('Wklej link do oferty Airbnb.');
+    setSaving(true);
+    setFormError('');
+    try {
+      const body = {
+        price: form.price ? parseFloat(form.price) : null,
+        country: form.country.trim(),
+        pros: form.pros.split('\n').filter((p) => p.trim()),
+        cons: form.cons.split('\n').filter((c) => c.trim()),
+      };
+      if (!editing) {
+        body.link = link;
+        if (form.name.trim()) body.name = form.name.trim();
+      } else {
+        // przy edycji link i nazwe wysylamy tylko po zmianie (zmiana linku pobiera dane z Airbnb od nowa)
+        if (link && link !== (editing.url || '')) body.link = link;
+        if (form.name.trim() !== (editing.name || '')) body.name = form.name.trim();
+      }
+      const response = await fetch(editing ? `${API_URL}/airbnb/${editing.id}` : `${API_URL}/airbnb`, {
+        method: editing ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać obiektu');
+      setFormOpen(false);
+      await fetchObjects();
+      showSnackbar(editing ? 'Obiekt zaktualizowany' : 'Obiekt dodany', 'success');
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteObject = async (obj) => {
+    if (!window.confirm(`Usunąć obiekt „${obj.name || 'Oferta Airbnb'}” razem z oddanymi głosami?`)) return;
+    try {
+      const response = await fetch(`${API_URL}/airbnb/${obj.id}`, { method: 'DELETE', credentials: 'same-origin' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Nie udało się usunąć obiektu');
+      await fetchObjects();
+      showSnackbar('Obiekt usunięty', 'success');
+    } catch (error) {
+      showSnackbar(error.message, 'error');
+    }
+  };
+
   if (loading) {
   // Get unique countries
   // Filter objects by country
@@ -399,6 +490,13 @@ const WakacjePage = () => {
         >
           {selectedVoterName ? `Głosujesz jako: ${selectedVoterName}` : 'Wybierz swoje imię'}
         </Button>
+        {canAdd && (
+          <Box sx={{ mt: 2, position: 'relative' }}>
+            <Button variant="outlined" startIcon={<AddIcon />} onClick={openAdd} sx={{ color: 'var(--ink)', borderColor: 'rgba(var(--accent-rgb),0.6)', fontWeight: 700, '&:hover': { background: 'rgba(255,255,255,0.1)' } }}>
+              Dodaj obiekt
+            </Button>
+          </Box>
+        )}
       </Box>
 
       {objects.length > 0 && (
@@ -442,6 +540,29 @@ const WakacjePage = () => {
                     </Box>
                   ) : (
                     <ListingCard obj={obj} />
+                  )}
+
+                  {(obj.addedBy || canManage(obj)) && (
+                    <Box sx={{ px: 3, pt: 2, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                      {obj.addedBy && (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}>
+                          <UserAvatar name={obj.addedBy.name} src={obj.addedBy.avatar} size={26} />
+                          <Typography variant="body2" sx={{ color: 'var(--ink-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Dodał(a): <b style={{ color: 'var(--ink)' }}>{obj.addedBy.name}</b>
+                          </Typography>
+                        </Box>
+                      )}
+                      {canManage(obj) && (
+                        <Box sx={{ display: 'flex', gap: 0.5, ml: 'auto' }}>
+                          <IconButton size="small" aria-label="Edytuj obiekt" onClick={() => openEdit(obj)} sx={{ color: 'var(--ink)' }}>
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                          <IconButton size="small" aria-label="Usuń obiekt" onClick={() => deleteObject(obj)} sx={{ color: '#ff9a9a' }}>
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      )}
+                    </Box>
                   )}
 
                   <Box sx={{ p: 3, flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -555,6 +676,45 @@ const WakacjePage = () => {
         <DialogActions>
           <Button onClick={() => setShowVoterDialog(false)} sx={{ color: 'var(--primary-dark)' }}>
             Zamknij
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Dodawanie / edycja obiektu (uzytkownik z uprawnieniem "wakacje") */}
+      <Dialog open={formOpen} onClose={() => !saving && setFormOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ pr: 6, bgcolor: '#fbf3e2' }}>
+          <Typography variant="h6" component="span" sx={{ color: 'var(--primary-dark)', fontWeight: 700 }}>
+            {editing ? '✏️ Edytuj obiekt' : '🏡 Dodaj obiekt'}
+          </Typography>
+          <IconButton aria-label="Zamknij" onClick={() => setFormOpen(false)} disabled={saving} sx={{ position: 'absolute', right: 8, top: 8 }}>
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: 'grid', gap: 2, pt: 2 }}>
+            <TextField
+              label="Link do oferty Airbnb *"
+              value={form.link}
+              onChange={setField('link')}
+              placeholder="https://www.airbnb.pl/rooms/123456789"
+              helperText="Nazwę i zdjęcie pobierzemy z Airbnb automatycznie."
+              fullWidth
+              autoFocus
+            />
+            <TextField label="Nazwa (opcjonalnie)" value={form.name} onChange={setField('name')} inputProps={{ maxLength: 200 }} fullWidth />
+            <TextField label="Cena całkowita (PLN)" type="number" value={form.price} onChange={setField('price')} fullWidth />
+            <TextField label="Kraj" value={form.country} onChange={setField('country')} inputProps={{ maxLength: 60 }} fullWidth />
+            <TextField label="Plusy (jeden na linię)" value={form.pros} onChange={setField('pros')} multiline minRows={2} fullWidth />
+            <TextField label="Minusy (jeden na linię)" value={form.cons} onChange={setField('cons')} multiline minRows={2} fullWidth />
+            {formError && <Alert severity="error">{formError}</Alert>}
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setFormOpen(false)} disabled={saving} sx={{ color: 'var(--primary-dark)' }}>
+            Anuluj
+          </Button>
+          <Button variant="contained" onClick={saveObject} disabled={saving} sx={goldBtn}>
+            {saving ? 'Zapisywanie...' : editing ? 'Zapisz' : 'Dodaj'}
           </Button>
         </DialogActions>
       </Dialog>

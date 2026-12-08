@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Container, InputBase, Typography } from '@mui/material';
-import { Link } from 'react-router-dom';
+import { QuizNav } from '../quiz/QuizPages';
 import confetti from 'canvas-confetti';
 import { useSiteTheme } from '../ThemeContext';
 import StageBackdrop from '../quiz/StageBackdrop';
@@ -275,11 +275,7 @@ const TeleturniejPage = () => {
       <Container maxWidth="md" sx={{ position: 'relative', zIndex: 20, py: { xs: 4, md: 6 } }}>
         <MarqueeSign kicker="❓ Dodaj pytanie do puli ❓" title="TELETURNIEJ" sx={{ mb: { xs: 4, md: 5 } }} />
 
-        <Typography sx={{ textAlign: 'center', mb: 3, color: 'var(--ink-dim)' }}>
-          Chcesz wrócić do swoich pytań i je poprawić? Zaloguj się w{' '}
-          <Link to="/wiki" style={{ color: 'var(--gold)', fontWeight: 700 }}>wiki</Link>, a potem otwórz{' '}
-          <Link to="/teleturniej/moje" style={{ color: 'var(--gold)', fontWeight: 700 }}>Moje pytania</Link>.
-        </Typography>
+        <QuizNav current="pytania" />
 
         <Box component="form" onSubmit={submit} noValidate className="rise-in" sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {/* Format pytania */}

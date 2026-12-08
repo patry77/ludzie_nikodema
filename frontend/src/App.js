@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import CssBaseline from '@mui/material/CssBaseline';
 import { SiteThemeProvider } from './ThemeContext';
+import { WikiAuthProvider } from './wiki/WikiAuth';
 
 import PersonPage from './components/PersonPage';
 import AdminPage from './components/AdminPage';
@@ -50,7 +51,7 @@ const Shell = () => {
           <Route path="/mikolajki" element={<MikolajkiPage />} />
           <Route path="/teleturniej" element={<TeleturniejPage />} />
           <Route path="/teleturniej/moje" element={<MyQuestionsPage />} />
-          <Route path="/teleturniej/gry"element={<QuizHubPage />} />
+          <Route path="/teleturniej/gry" element={<QuizHubPage />} />
           <Route path="/teleturniej/dolacz" element={<JoinCodePage />} />
           <Route path="/teleturniej/gra/:code" element={<PlayerPage />} />
           <Route path="/teleturniej/gra/:code/tv" element={<TvPage />} />
@@ -76,7 +77,10 @@ function App() {
         <div className="min-h-screen relative overflow-hidden">
           <Background />
           <Snowflakes />
-          <Shell />
+          {/* jedno logowanie dla calej strony (konto wiki): navbar, Wakacje, teleturniej i wiki */}
+          <WikiAuthProvider>
+            <Shell />
+          </WikiAuthProvider>
         </div>
       </SiteThemeProvider>
     </Router>
