@@ -124,6 +124,43 @@ const AirbnbEmbed = ({ embedCode, id }) => {
   );
 };
 
+// Prosta karta oferty z samego linku: zdjecie, nazwa i przycisk do Airbnb (bez zewnetrznych skryptow)
+const ListingCard = ({ obj }) => {
+  const href = typeof obj.url === 'string' && /^https:\/\//i.test(obj.url) ? obj.url : '';
+  const image = typeof obj.imageUrl === 'string' && /^https:\/\//i.test(obj.imageUrl) ? obj.imageUrl : '';
+  const open = (e) => {
+    if (!href) e.preventDefault();
+  };
+  return (
+    <Box>
+      <Box
+        component={href ? 'a' : 'div'}
+        href={href || undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={open}
+        aria-label={obj.name ? `Otwórz w Airbnb: ${obj.name}` : 'Otwórz w Airbnb'}
+        sx={{ display: 'block', position: 'relative', aspectRatio: '16 / 10', background: 'linear-gradient(135deg, rgba(var(--accent-rgb),0.35), rgba(0,0,0,0.35))', overflow: 'hidden' }}
+      >
+        {image ? (
+          <img src={image} alt={obj.name || 'Zdjęcie oferty'} loading="lazy" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ) : (
+          <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '3rem' }} aria-hidden="true">🏡</Box>
+        )}
+      </Box>
+      <Box sx={{ px: 3, pt: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: '1.15rem', lineHeight: 1.25, color: 'var(--ink)' }}>{obj.name || 'Oferta Airbnb'}</Typography>
+        {obj.subtitle && <Typography variant="body2" sx={{ color: 'var(--ink-dim)' }}>{obj.subtitle}</Typography>}
+        {href && (
+          <Link href={href} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ color: 'var(--gold)', fontWeight: 700, mt: 0.5, width: 'fit-content' }}>
+            Zobacz na Airbnb ↗
+          </Link>
+        )}
+      </Box>
+    </Box>
+  );
+};
+
 const WakacjePage = () => {
   const [objects, setObjects] = useState([]);
   const [votedObjects, setVotedObjects] = useState([]);
@@ -399,10 +436,12 @@ const WakacjePage = () => {
                     '&:hover': { transform: 'translateY(-6px)', borderColor: 'rgba(var(--accent-rgb),0.65)' },
                   }}
                 >
-                  {obj.embedCode && (
+                  {obj.embedCode ? (
                     <Box sx={{ p: 1, backgroundColor: 'rgba(255,255,255,0.06)' }}>
                       <AirbnbEmbed embedCode={obj.embedCode} id={obj.id} />
                     </Box>
+                  ) : (
+                    <ListingCard obj={obj} />
                   )}
 
                   <Box sx={{ p: 3, flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>

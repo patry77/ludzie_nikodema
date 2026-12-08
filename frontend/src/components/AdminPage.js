@@ -168,6 +168,7 @@ const AdminPage = () => {
   const [editingAirbnbObject, setEditingAirbnbObject] = useState(null);
   const [newAirbnbName, setNewAirbnbName] = useState('');
   const [newAirbnbEmbed, setNewAirbnbEmbed] = useState('');
+  const [newAirbnbLink, setNewAirbnbLink] = useState('');
   const [newAirbnbImageUrl, setNewAirbnbImageUrl] = useState('');
   const [newAirbnbPros, setNewAirbnbPros] = useState('');
   const [newAirbnbCons, setNewAirbnbCons] = useState('');
@@ -753,6 +754,9 @@ const AdminPage = () => {
   const handleEditAirbnbObject = (obj) => {
     setEditingAirbnbObject(obj);
     setNewAirbnbEmbed(obj.embedCode || '');
+    setNewAirbnbLink(obj.url || '');
+    setNewAirbnbName(obj.name || '');
+    setNewAirbnbImageUrl(obj.imageUrl || '');
     setNewAirbnbPros(obj.pros ? obj.pros.join('\n') : '');
     setNewAirbnbCons(obj.cons ? obj.cons.join('\n') : '');
     setNewAirbnbPrice(obj.price ? obj.price.toString() : '');
@@ -762,8 +766,8 @@ const AdminPage = () => {
   };
 
   const updateAirbnbObject = async () => {
-    if (!newAirbnbEmbed.trim()) {
-      showSnackbar('Kod embed jest wymagany', 'error');
+    if (!newAirbnbEmbed.trim() && !newAirbnbLink.trim()) {
+      showSnackbar('Wklej link do oferty Airbnb', 'error');
       return;
     }
 
@@ -776,6 +780,11 @@ const AdminPage = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           embedCode: newAirbnbEmbed.trim(),
+          removeEmbed: !newAirbnbEmbed.trim() && !!editingAirbnbObject.embedCode,
+          // link / nazwa / zdjecie wysylamy tylko po zmianie (zmiana linku pobiera dane z Airbnb od nowa)
+          ...(newAirbnbLink.trim() && newAirbnbLink.trim() !== (editingAirbnbObject.url || '') ? { link: newAirbnbLink.trim() } : {}),
+          ...(newAirbnbName.trim() !== (editingAirbnbObject.name || '') ? { name: newAirbnbName.trim() } : {}),
+          ...(newAirbnbImageUrl.trim() !== (editingAirbnbObject.imageUrl || '') ? { imageUrl: newAirbnbImageUrl.trim() } : {}),
           pros: pros,
           cons: cons,
           price: newAirbnbPrice ? parseFloat(newAirbnbPrice) : null,
@@ -794,6 +803,9 @@ const AdminPage = () => {
       setShowAddAirbnbDialog(false);
       setEditingAirbnbObject(null);
       setNewAirbnbEmbed('');
+      setNewAirbnbLink('');
+      setNewAirbnbName('');
+      setNewAirbnbImageUrl('');
       setNewAirbnbPros('');
       setNewAirbnbCons('');
       setNewAirbnbPrice('');
@@ -896,8 +908,8 @@ const AdminPage = () => {
   };
 
   const addAirbnbObject = async () => {
-    if (!newAirbnbEmbed.trim()) {
-      showSnackbar('Kod embed jest wymagany', 'error');
+    if (!newAirbnbEmbed.trim() && !newAirbnbLink.trim()) {
+      showSnackbar('Wklej link do oferty Airbnb', 'error');
       return;
     }
 
@@ -914,7 +926,10 @@ const AdminPage = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(newAirbnbLink.trim() ? { link: newAirbnbLink.trim() } : {}),
           embedCode: newAirbnbEmbed.trim(),
+          ...(newAirbnbName.trim() ? { name: newAirbnbName.trim() } : {}),
+          ...(newAirbnbImageUrl.trim() ? { imageUrl: newAirbnbImageUrl.trim() } : {}),
           pros: pros,
           cons: cons,
           price: newAirbnbPrice ? parseFloat(newAirbnbPrice) : null,
@@ -932,6 +947,9 @@ const AdminPage = () => {
       showSnackbar('Obiekt dodany pomyślnie!', 'success');
       setShowAddAirbnbDialog(false);
       setNewAirbnbEmbed('');
+      setNewAirbnbLink('');
+      setNewAirbnbName('');
+      setNewAirbnbImageUrl('');
       setNewAirbnbPros('');
       setNewAirbnbCons('');
       setNewAirbnbPrice('');
@@ -2036,6 +2054,9 @@ const AdminPage = () => {
         setShowAddAirbnbDialog(false);
         setEditingAirbnbObject(null);
         setNewAirbnbEmbed('');
+      setNewAirbnbLink('');
+      setNewAirbnbName('');
+      setNewAirbnbImageUrl('');
         setNewAirbnbPros('');
         setNewAirbnbCons('');
         setNewAirbnbPrice('');
@@ -2051,15 +2072,41 @@ const AdminPage = () => {
           <Box className="space-y-4">
             <TextField
               fullWidth
-              label="Kod embed z Airbnb *"
+              label="Link do oferty Airbnb *"
+              variant="outlined"
+              value={newAirbnbLink}
+              onChange={(e) => setNewAirbnbLink(e.target.value)}
+              className="bg-white"
+              placeholder="https://www.airbnb.pl/rooms/123456789"
+              helperText="Wklej adres oferty (może być z datami i liczbą gości). Nazwę i zdjęcie pobierzemy automatycznie."
+            />
+            <TextField
+              fullWidth
+              label="Nazwa (opcjonalnie - gdy nie pobrała się sama)"
+              variant="outlined"
+              value={newAirbnbName}
+              onChange={(e) => setNewAirbnbName(e.target.value)}
+              className="bg-white"
+              inputProps={{ maxLength: 200 }}
+            />
+            <TextField
+              fullWidth
+              label="Adres zdjęcia (opcjonalnie, https://...)"
+              variant="outlined"
+              value={newAirbnbImageUrl}
+              onChange={(e) => setNewAirbnbImageUrl(e.target.value)}
+              className="bg-white"
+            />
+            <TextField
+              fullWidth
+              label="Kod embed (opcjonalnie, starszy sposób)"
               variant="outlined"
               multiline
-              rows={6}
+              rows={3}
               value={newAirbnbEmbed}
               onChange={(e) => setNewAirbnbEmbed(e.target.value)}
-              required
               className="bg-white"
-              helperText="Skopiuj kod embed z Airbnb (przycisk 'Udostępnij' -> 'Zamieść')"
+              helperText="Niepotrzebny, gdy podasz link. Jeśli go wpiszesz, na stronie pokaże się osadzona karta Airbnb zamiast prostej karty."
             />
             <TextField
               fullWidth
@@ -2127,7 +2174,7 @@ const AdminPage = () => {
             onClick={addAirbnbObject}
             variant="contained"
             className="bg-gradient-to-r from-blue-400 to-blue-600 hover:from-blue-500 hover:to-blue-700 text-white font-bold"
-            disabled={loading || !newAirbnbEmbed.trim()}
+            disabled={loading || (!newAirbnbEmbed.trim() && !newAirbnbLink.trim())}
           >
             {loading ? (editingAirbnbObject ? 'Zapisywanie...' : 'Dodawanie...') : (editingAirbnbObject ? 'Zapisz' : 'Dodaj')}
           </Button>

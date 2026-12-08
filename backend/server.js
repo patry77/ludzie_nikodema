@@ -1243,6 +1243,95 @@ app.put('/api/menu/message', adminOnly, async (req, res) => {
 
 
 // Get all Airbnb objects
+// ---- Airbnb: oferta z samego linku (bez kopiowania kodu embed) ----
+const AIRBNB_URL_RE = /^https:\/\/([a-z0-9-]+\.)*airbnb\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})(\/|$)/i;
+
+// Z linku do oferty: numer pokoju i bezpieczny, kanoniczny adres (zachowuje tylko daty i liczbe gosci)
+function parseAirbnbListingUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text || text.length > 600 || !AIRBNB_URL_RE.test(text)) return null;
+  let u;
+  try {
+    u = new URL(text);
+  } catch (e) {
+    return null;
+  }
+  const m = /\/rooms\/(?:plus\/)?(\d{4,20})(?:\/|$)/.exec(u.pathname);
+  if (!m) return null;
+  const keep = new URLSearchParams();
+  for (const k of ['check_in', 'check_out', 'adults', 'children']) {
+    const v = u.searchParams.get(k);
+    if (v && /^[0-9-]{1,12}$/.test(v)) keep.set(k, v);
+  }
+  const qs = keep.toString();
+  return { roomId: m[1], url: `https://www.airbnb.pl/rooms/${m[1]}${qs ? `?${qs}` : ''}` };
+}
+
+const decodeHtml = (t) =>
+  String(t || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&#x27;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 32))
+    .trim();
+
+// Tytul, opis i zdjecie z tagow OpenGraph publicznej strony oferty. Zwraca {} gdy Airbnb nic nie odda (blokada, zmiana strony).
+function fetchAirbnbMeta(roomId) {
+  return new Promise((resolve) => {
+    const https = require('https');
+    const req = https.request(
+      {
+        hostname: 'www.airbnb.pl', // staly host - zadnych adresow od uzytkownika
+        path: `/rooms/${roomId}`,
+        method: 'GET',
+        timeout: 12000,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.5',
+        },
+      },
+      (response) => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          return resolve({});
+        }
+        let data = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => {
+          data += chunk;
+          if (data.length > 2 * 1024 * 1024) {
+            response.destroy();
+            resolve({});
+          }
+        });
+        response.on('end', () => {
+          const og = (prop) => {
+            const m = new RegExp(`<meta[^>]*property=["']og:${prop}["'][^>]*content=["']([^"']*)["']`, 'i').exec(data);
+            return m ? decodeHtml(m[1]) : '';
+          };
+          const image = og('image');
+          resolve({
+            name: og('description').slice(0, 200), // og:description to nazwa oferty
+            subtitle: og('title').slice(0, 200), // "Domek - Miasto - ocena - sypialnie"
+            imageUrl: /^https:\/\/[a-z0-9.-]+\//i.test(image) ? image.slice(0, 600) : '',
+          });
+        });
+        response.on('error', () => resolve({}));
+      }
+    );
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve({}));
+    req.end();
+  });
+}
+
+const safeImageUrl = (v) => (typeof v === 'string' && /^https:\/\/[^\s"'<>]{4,600}$/i.test(v.trim()) ? v.trim() : '');
+const shortText = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
 app.get('/api/airbnb', async (req, res) => {
   try {
     const data = await readAirbnbData();
@@ -1275,20 +1364,39 @@ app.get('/api/airbnb', async (req, res) => {
 // Add Airbnb object (admin only - should be protected by password)
 app.post('/api/airbnb', adminOnly, async (req, res) => {
   try {
-    const { embedCode, pros, cons, price, pricePerPerson, country } = req.body;
-    
-    if (!embedCode) {
-      return res.status(400).json({ error: 'Kod embed jest wymagany' });
+    const { embedCode: embedRaw, link, pros, cons, price, pricePerPerson, country } = req.body;
+    const embedCode = typeof embedRaw === 'string' ? embedRaw : '';
+
+    // Oferta z samego linku: pobieramy nazwe i zdjecie z publicznej strony (nic nie jest wstawiane jako HTML)
+    let listing = null;
+    if (link) {
+      listing = parseAirbnbListingUrl(link);
+      if (!listing) return res.status(400).json({ error: 'Podaj link do oferty Airbnb (np. https://www.airbnb.pl/rooms/123456)' });
+    } else if (!embedCode) {
+      return res.status(400).json({ error: 'Podaj link do oferty Airbnb (albo kod embed)' });
     }
 
     // Extract URL from embedCode if it's HTML with iframe
     let url = '';
     let name = '';
     let imageUrl = '';
+    let subtitle = '';
+    if (listing) {
+      url = listing.url;
+      const meta = await fetchAirbnbMeta(listing.roomId);
+      name = meta.name || '';
+      subtitle = meta.subtitle || '';
+      imageUrl = meta.imageUrl || '';
+    }
+    // reczne nadpisanie (np. gdy Airbnb nie oddalo danych)
+    name = shortText(req.body.name, 200) || name;
+    imageUrl = safeImageUrl(req.body.imageUrl) || imageUrl;
     
     // Try to extract URL from iframe src
-    const iframeMatch = embedCode.match(/<iframe[^>]*src=["']([^"']+)["']/i);
-    if (iframeMatch) {
+    const iframeMatch = listing ? null : embedCode.match(/<iframe[^>]*src=["']([^"']+)["']/i);
+    if (listing) {
+      /* adres juz ustalony z linku */
+    } else if (iframeMatch) {
       url = iframeMatch[1];
     } else {
       // Try to extract URL from href (Airbnb embed uses href in links)
@@ -1329,6 +1437,7 @@ app.post('/api/airbnb', adminOnly, async (req, res) => {
     const newObject = {
       id: uuidv4(),
       name: name || '',
+      subtitle: subtitle || '',
       url: url || '',
       embedCode: cleanEmbedCode,
       imageUrl: imageUrl || '',
@@ -1353,7 +1462,7 @@ app.post('/api/airbnb', adminOnly, async (req, res) => {
 // Update Airbnb object
 app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
   try {
-    const { embedCode, pros, cons, price, pricePerPerson, country } = req.body;
+    const { embedCode, link, pros, cons, price, pricePerPerson, country } = req.body;
     
     const data = await readAirbnbData();
     const objects = data.objects || [];
@@ -1362,6 +1471,23 @@ app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
     if (objectIndex === -1) {
       return res.status(404).json({ error: 'Obiekt nie znaleziony' });
     }
+
+    // Nowy link (albo `refresh: true`) = ponowne pobranie nazwy i zdjecia z Airbnb
+    let linkPatch = {};
+    const refreshUrl = req.body.refresh === true ? objects[objectIndex].url : '';
+    if (link || refreshUrl) {
+      const listing = parseAirbnbListingUrl(link || refreshUrl);
+      if (!listing) return res.status(400).json({ error: 'Podaj link do oferty Airbnb (np. https://www.airbnb.pl/rooms/123456)' });
+      const meta = await fetchAirbnbMeta(listing.roomId);
+      linkPatch = { url: listing.url };
+      // puste dane z Airbnb nie kasuja tego, co juz mamy
+      if (meta.name) linkPatch.name = meta.name;
+      if (meta.subtitle) linkPatch.subtitle = meta.subtitle;
+      if (meta.imageUrl) linkPatch.imageUrl = meta.imageUrl;
+    }
+    if (req.body.name !== undefined) linkPatch.name = shortText(req.body.name, 200);
+    if (req.body.imageUrl === '') linkPatch.imageUrl = '';
+    else if (safeImageUrl(req.body.imageUrl)) linkPatch.imageUrl = safeImageUrl(req.body.imageUrl);
 
     // Extract URL from embedCode if provided
     let url = objects[objectIndex].url || '';
@@ -1390,8 +1516,9 @@ app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
 
     objects[objectIndex] = {
       ...objects[objectIndex],
-      embedCode: embedCode ? cleanEmbedCode : objects[objectIndex].embedCode,
-      url: url || objects[objectIndex].url,
+      ...linkPatch,
+      embedCode: req.body.removeEmbed === true && !embedCode ? '' : embedCode ? cleanEmbedCode : objects[objectIndex].embedCode,
+      url: linkPatch.url || url || objects[objectIndex].url,
       pros: pros !== undefined ? (Array.isArray(pros) ? pros : [pros]).filter(p => p.trim()) : objects[objectIndex].pros,
       cons: cons !== undefined ? (Array.isArray(cons) ? cons : [cons]).filter(c => c.trim()) : objects[objectIndex].cons,
       price: price !== undefined ? (price ? parseFloat(price) : null) : objects[objectIndex].price,
