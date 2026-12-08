@@ -84,7 +84,26 @@ const EditForm = ({ q, categories, onSaved, onCancel }) => {
   };
 
   return (
-    <Box component="form" onSubmit={save} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
+    <Box
+      component="form"
+      onSubmit={save}
+      noValidate
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        mt: 2,
+        // ciemna karta: jasny tekst, etykiety i ramki pol (inaczej tekst zlewa sie z tlem)
+        '& .MuiInputBase-root, & .MuiSelect-icon': { color: '#fff' },
+        '& .MuiInputLabel-root': { color: 'rgba(255,255,255,0.75)' },
+        '& .MuiInputLabel-root.Mui-focused': { color: 'var(--gold-light)' },
+        '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.45)' },
+        '& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#fff' },
+        '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--gold-light)' },
+        '& .MuiButton-root.MuiButton-text': { color: '#fff' },
+        '& .MuiButton-contained': { background: 'linear-gradient(180deg, var(--gold-light), var(--gold-deep))', color: '#1a1205', fontWeight: 800 },
+      }}
+    >
       <TextField label="Treść pytania" value={f.pytanie} onChange={set('pytanie')} multiline minRows={2} inputProps={{ maxLength: 500 }} fullWidth />
       {q.typ === 'abcd' ? (
         <>
@@ -116,7 +135,7 @@ const EditForm = ({ q, categories, onSaved, onCancel }) => {
         ))}
       </datalist>
       {q.media && !ownFile && <TextField label="Link do multimediów" value={f.link} onChange={set('link')} inputProps={{ maxLength: 300 }} />}
-      {q.media && ownFile && <Typography variant="body2" sx={{ color: 'text.secondary' }}>Multimedia: wgrany plik (aby go zmienić, dodaj nowe pytanie).</Typography>}
+      {q.media && ownFile && <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)' }}>Multimedia: wgrany plik (aby go zmienić, dodaj nowe pytanie).</Typography>}
       {q.media && q.media !== 'zdjecie' && (
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
           <TextField label="Fragment od" value={f.start} onChange={set('start')} placeholder="np. 1:25" inputProps={{ maxLength: 9 }} />

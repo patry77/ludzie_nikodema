@@ -56,13 +56,15 @@ const Navbar = () => {
     { to: '/', label: sitePreset.menuTitle },
     ...(sitePreset.mikolajki ? [{ to: '/mikolajki', label: 'Mikołajki 🎁' }] : []),
     { to: '/teleturniej', label: 'Teleturniej 🎤' },
+    { to: '/teleturniej/moje', label: 'Moje pytania 📝' },
     { to: '/archiwum', label: 'Archiwum' },
     { to: '/wakacje', label: 'Wakacje' },
     { to: '/propozycje', label: 'Propozycje 💡' },
     { to: '/wiki', label: 'Wiki' },
   ];
 
-  const isActive = (to) => (to === '/' ? pathname === '/' : pathname.startsWith(to));
+  // "Teleturniej" nie swieci sie na /teleturniej/moje (ma wlasna pozycje)
+  const isActive = (to) => (to === '/' ? pathname === '/' : to === '/teleturniej' ? pathname.startsWith(to) && !pathname.startsWith('/teleturniej/moje') : pathname.startsWith(to));
 
   return (
     <header
