@@ -76,6 +76,14 @@ const ADMIN_TABS = [
   { value: 'wikikonta', label: '👥 Konta wiki' },
 ];
 
+// fetch z naglowkiem hasla panelu (gdy sesja przez haslo); przy sesji konta administratora wystarcza ciasteczko
+const adminFetch = (url, opts = {}) =>
+  fetch(url, {
+    credentials: 'same-origin',
+    ...opts,
+    headers: { 'x-admin-password': sessionStorage.getItem('adminPass') || '', ...(opts.headers || {}) },
+  });
+
 const AdminPage = () => {
   const navigate = useNavigate();
   const { preset } = useSiteTheme();
@@ -183,7 +191,7 @@ const AdminPage = () => {
   // Stan logowania panelu z serwera: konto wiki z rola admin (ciasteczko) albo haslo (naglowek, dopoki nie wylaczone)
   const checkAdmin = async () => {
     try {
-      const res = await fetch(`${API_URL}/admin/me`, {
+      const res = await adminFetch(`${API_URL}/admin/me`, {
         credentials: 'same-origin',
         headers: { 'x-admin-password': sessionStorage.getItem('adminPass') || '' },
       });
@@ -225,7 +233,7 @@ const AdminPage = () => {
     setLoggingIn(true);
     setLoginError('');
     try {
-      const response = await fetch(`${API_URL}/wiki/auth/login`, {
+      const response = await adminFetch(`${API_URL}/wiki/auth/login`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-Wiki-Client': '1' },
@@ -248,7 +256,7 @@ const AdminPage = () => {
 
   const handleAccountLogout = async () => {
     try {
-      await fetch(`${API_URL}/wiki/auth/logout`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Wiki-Client': '1' } });
+      await adminFetch(`${API_URL}/wiki/auth/logout`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Wiki-Client': '1' } });
     } catch (e) {
       /* i tak sprawdzamy stan ponownie */
     }
@@ -266,7 +274,7 @@ const AdminPage = () => {
     setLoggingIn(true);
     setLoginError('');
     try {
-      const response = await fetch(`${API_URL}/admin/login`, {
+      const response = await adminFetch(`${API_URL}/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
@@ -302,7 +310,7 @@ const AdminPage = () => {
   // ----- Archiwum menu -----
   const fetchArchives = async () => {
     try {
-      const response = await fetch(`${API_URL}/archives`);
+      const response = await adminFetch(`${API_URL}/archives`);
       if (response.ok) setArchives(await response.json());
     } catch (error) {
       console.error('Error fetching archives:', error);
@@ -314,7 +322,7 @@ const AdminPage = () => {
     if (!name) return;
     setArchiving(true);
     try {
-      const response = await fetch(`${API_URL}/archives`, {
+      const response = await adminFetch(`${API_URL}/archives`, {
         method: 'POST',
         headers: adminHeaders(),
         body: JSON.stringify({ name }),
@@ -339,7 +347,7 @@ const AdminPage = () => {
   const deleteArchive = async (archive) => {
     if (!window.confirm(`Usunąć archiwum „${archive.name}” (${archive.itemCount} pozycji)?\nTej operacji nie można cofnąć.`)) return;
     try {
-      const response = await fetch(`${API_URL}/archives/${archive.id}`, { method: 'DELETE', headers: adminHeaders() });
+      const response = await adminFetch(`${API_URL}/archives/${archive.id}`, { method: 'DELETE', headers: adminHeaders() });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         showSnackbar(data.error || 'Nie udało się usunąć archiwum');
@@ -354,7 +362,7 @@ const AdminPage = () => {
 
   const fetchPeople = async () => {
     try {
-      const response = await fetch(`${API_URL}/people`, { headers: adminHeaders() });
+      const response = await adminFetch(`${API_URL}/people`, { headers: adminHeaders() });
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -370,7 +378,7 @@ const AdminPage = () => {
     if (!newName.trim()) return;
 
     try {
-      const response = await fetch(`${API_URL}/people`, {
+      const response = await adminFetch(`${API_URL}/people`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -429,7 +437,7 @@ const AdminPage = () => {
     if (!editingPerson || !personName.trim()) return;
     setSavingPerson(true);
     try {
-      const response = await fetch(`${API_URL}/people/${editingPerson.id}`, {
+      const response = await adminFetch(`${API_URL}/people/${editingPerson.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -458,7 +466,7 @@ const AdminPage = () => {
 
   const deletePerson = async (id) => {
     try {
-      const response = await fetch(`${API_URL}/people/${id}`, {
+      const response = await adminFetch(`${API_URL}/people/${id}`, {
         method: 'DELETE',
       });
 
@@ -479,7 +487,7 @@ const AdminPage = () => {
 
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/draw-preview`, {
+      const response = await adminFetch(`${API_URL}/draw-preview`, {
         method: 'POST',
       });
 
@@ -504,7 +512,7 @@ const AdminPage = () => {
 
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/draw-confirm`, {
+      const response = await adminFetch(`${API_URL}/draw-confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preview: drawPreview             
@@ -550,7 +558,7 @@ const AdminPage = () => {
     }
 
     try {
-      const response = await fetch(`${API_URL}/people`, {
+      const response = await adminFetch(`${API_URL}/people`, {
         method: 'DELETE',
       });
 
@@ -569,7 +577,7 @@ const AdminPage = () => {
 
   const resetAssignments = async () => {
     try {
-      const response = await fetch(`${API_URL}/reset`, {
+      const response = await adminFetch(`${API_URL}/reset`, {
         method: 'POST',
       });
 
@@ -593,7 +601,7 @@ const AdminPage = () => {
     if (!window.confirm(`Wysłać ponownie maile z linkami do ${n} osób?`)) return;
     setResending(true);
     try {
-      const response = await fetch(`${API_URL}/resend-emails`, { method: 'POST' });
+      const response = await adminFetch(`${API_URL}/resend-emails`, { method: 'POST' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         showSnackbar(result.error || 'Błąd wysyłania maili');
@@ -615,7 +623,7 @@ const AdminPage = () => {
 
     setSendingTest(true);
     try {
-      const response = await fetch(`${API_URL}/test-email`, {
+      const response = await adminFetch(`${API_URL}/test-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: testEmail.trim() }),
@@ -653,7 +661,7 @@ const AdminPage = () => {
 
   const fetchMenu = async () => {
     try {
-      const response = await fetch(`${API_URL}/menu`);
+      const response = await adminFetch(`${API_URL}/menu`);
       if (!response.ok) throw new Error('Błąd podczas pobierania menu');
       const data = await response.json();
       setMenuItems(data.items || []);
@@ -668,7 +676,7 @@ const AdminPage = () => {
 
   const fetchAirbnb = async () => {
     try {
-      const response = await fetch(`${API_URL}/airbnb`);
+      const response = await adminFetch(`${API_URL}/airbnb`);
       if (!response.ok) throw new Error('Błąd podczas pobierania obiektów');
       const data = await response.json();
       setAirbnbObjects(data.objects || []);
@@ -680,7 +688,7 @@ const AdminPage = () => {
 
   const fetchVoters = async () => {
     try {
-      const response = await fetch(`${API_URL}/voters`);
+      const response = await adminFetch(`${API_URL}/voters`);
       if (!response.ok) throw new Error('Błąd podczas pobierania osób');
       const data = await response.json();
       setVoters(data || []);
@@ -698,7 +706,7 @@ const AdminPage = () => {
 
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/voters`, {
+      const response = await adminFetch(`${API_URL}/voters`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newVoterName.trim() }),
@@ -726,7 +734,7 @@ const AdminPage = () => {
     }
 
     try {
-      const response = await fetch(`${API_URL}/voters/${encodeURIComponent(name)}`, {
+      const response = await adminFetch(`${API_URL}/voters/${encodeURIComponent(name)}`, {
         method: 'DELETE',
       });
 
@@ -763,7 +771,7 @@ const AdminPage = () => {
       setLoading(true);
       const pros = newAirbnbPros.split('\n').filter(p => p.trim());
       const cons = newAirbnbCons.split('\n').filter(c => c.trim());
-      const response = await fetch(`${API_URL}/airbnb/${editingAirbnbObject.id}`, {
+      const response = await adminFetch(`${API_URL}/airbnb/${editingAirbnbObject.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -856,7 +864,7 @@ const AdminPage = () => {
 
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/menu`, {
+      const response = await adminFetch(`${API_URL}/menu`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -902,7 +910,7 @@ const AdminPage = () => {
       setLoading(true);
       const pros = newAirbnbPros.split('\n').filter(p => p.trim());
       const cons = newAirbnbCons.split('\n').filter(c => c.trim());
-      const response = await fetch(`${API_URL}/airbnb`, {
+      const response = await adminFetch(`${API_URL}/airbnb`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -942,7 +950,7 @@ const AdminPage = () => {
     }
 
     try {
-      const response = await fetch(`${API_URL}/airbnb/${id}`, {
+      const response = await adminFetch(`${API_URL}/airbnb/${id}`, {
         method: 'DELETE',
       });
 
@@ -996,7 +1004,7 @@ const AdminPage = () => {
         category: editCategory,
         hasImage: !!editImage,
       });
-      const response = await fetch(`${API_URL}/menu/${editingMenuItem.id}`, {
+      const response = await adminFetch(`${API_URL}/menu/${editingMenuItem.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -1037,7 +1045,7 @@ const AdminPage = () => {
     }
 
     try {
-      const response = await fetch(`${API_URL}/menu/${id}`, {
+      const response = await adminFetch(`${API_URL}/menu/${id}`, {
         method: 'DELETE',
       });
 
@@ -1054,7 +1062,7 @@ const AdminPage = () => {
 
   const updateMenuMessage = async () => {
     try {
-      const response = await fetch(`${API_URL}/menu/message`, {
+      const response = await adminFetch(`${API_URL}/menu/message`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: menuMessage }),

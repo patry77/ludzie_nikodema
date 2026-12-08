@@ -543,6 +543,8 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, readQuestion
   app.post('/api/games', async (req, res) => {
     try {
       if (!requireAdmin(req, res)) return;
+      // Gry sa domyslnie otwarte dla wszystkich: limit, zeby nikt nie zapchal pamieci i games.json tysiacami gier
+      if (games.size >= 60) return fail(res, 429, 'Za dużo aktywnych gier. Zakończ stare gry i spróbuj ponownie.');
       const body = req.body || {};
       if (body.format === fam.FORMAT_ID) {
         const testFam = !!body.test;

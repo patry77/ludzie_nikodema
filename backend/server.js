@@ -184,6 +184,12 @@ function isAdminRequest(req) {
   return adminVia(req) !== null;
 }
 
+// Middleware: trasy panelu administratora (haslo w naglowku albo sesja konta administratora)
+function adminOnly(req, res, next) {
+  if (isAdminRequest(req)) return next();
+  res.status(401).json({ error: 'Brak uprawnień. Zaloguj się ponownie do panelu.' });
+}
+
 app.get('/api/settings', async (req, res) => {
   try {
     res.json(await readSettings());
@@ -513,7 +519,7 @@ function generateDrawPreview(people) {
 }
 
 // Draw assignments preview (without saving)
-app.post('/api/draw-preview', async (req, res) => {
+app.post('/api/draw-preview', adminOnly, async (req, res) => {
   try {
     const data = await readData();
     const people = [...data.people];
@@ -537,7 +543,7 @@ app.post('/api/draw-preview', async (req, res) => {
 });
 
 // Confirm and save draw assignments
-app.post('/api/draw-confirm', async (req, res) => {
+app.post('/api/draw-confirm', adminOnly, async (req, res) => {
   try {
     const { preview } = req.body;
     
@@ -588,7 +594,7 @@ app.post('/api/draw-confirm', async (req, res) => {
 });
 
 // Resend result emails to everyone who has an assignment and an email address
-app.post('/api/resend-emails', async (req, res) => {
+app.post('/api/resend-emails', adminOnly, async (req, res) => {
   try {
     if (!process.env.SMTP_HOST) {
       return res.status(400).json({ error: 'Poczta (SMTP) nie jest skonfigurowana na serwerze.' });
@@ -604,7 +610,7 @@ app.post('/api/resend-emails', async (req, res) => {
 });
 
 // Draw assignments (shuffle and assign with exclusions) - DEPRECATED, use draw-preview + draw-confirm
-app.post('/api/draw', async (req, res) => {
+app.post('/api/draw', adminOnly, async (req, res) => {
   try {
     const data = await readData();
     const people = [...data.people];
@@ -664,7 +670,7 @@ function isValidEmail(email) {
 }
 
 // Add person
-app.post('/api/people', async (req, res) => {
+app.post('/api/people', adminOnly, async (req, res) => {
   try {
     const { name, wants, email, excludeEmail } = req.body;
     if (!name || !name.trim()) {
@@ -855,7 +861,7 @@ app.post('/api/mikolajki/message', async (req, res) => {
 });
 
 // Edit a person (admin): name, email, wishes and the list of people they must not draw
-app.put('/api/people/:id', async (req, res) => {
+app.put('/api/people/:id', adminOnly, async (req, res) => {
   try {
     const { name, email, wants, excludeEmails, assignedToId, notify } = req.body;
     const data = await readData();
@@ -941,7 +947,7 @@ app.put('/api/people/:id', async (req, res) => {
 });
 
 // Update person wants
-app.put('/api/people/:id/wants', async (req, res) => {
+app.put('/api/people/:id/wants', adminOnly, async (req, res) => {
   try {
     const { wants } = req.body;
     const data = await readData();
@@ -960,7 +966,7 @@ app.put('/api/people/:id/wants', async (req, res) => {
 });
 
 // Update person excludeEmail
-app.put('/api/people/:id/exclude', async (req, res) => {
+app.put('/api/people/:id/exclude', adminOnly, async (req, res) => {
   try {
     const { excludeEmail } = req.body;
     const data = await readData();
@@ -991,7 +997,7 @@ app.put('/api/people/:id/exclude', async (req, res) => {
 });
 
 // Delete person
-app.delete('/api/people/:id', async (req, res) => {
+app.delete('/api/people/:id', adminOnly, async (req, res) => {
   try {
     const data = await readData();
     data.people = data.people.filter(p => p.id !== req.params.id);
@@ -1003,7 +1009,7 @@ app.delete('/api/people/:id', async (req, res) => {
 });
 
 // Clear all people
-app.delete('/api/people', async (req, res) => {
+app.delete('/api/people', adminOnly, async (req, res) => {
   try {
     await writeData({ people: [] });
     res.json({ success: true, message: 'Wszystkie osoby zostały usunięte' });
@@ -1013,7 +1019,7 @@ app.delete('/api/people', async (req, res) => {
 });
 
 // Reset assignments
-app.post('/api/reset', async (req, res) => {
+app.post('/api/reset', adminOnly, async (req, res) => {
   try {
     const data = await readData();
     data.people.forEach(person => {
@@ -1027,7 +1033,7 @@ app.post('/api/reset', async (req, res) => {
 });
 
 // Send test email
-app.post('/api/test-email', async (req, res) => {
+app.post('/api/test-email', adminOnly, async (req, res) => {
   try {
     const { email } = req.body;
     
@@ -1126,7 +1132,7 @@ app.post('/api/menu', async (req, res) => {
 });
 
 // Update menu item
-app.put('/api/menu/:id', async (req, res) => {
+app.put('/api/menu/:id', adminOnly, async (req, res) => {
   try {
     const { dishName, madeBy, description, image, category, imagePosition } = req.body;
     
@@ -1171,7 +1177,7 @@ app.put('/api/menu/:id', async (req, res) => {
 });
 
 // Delete menu item
-app.delete('/api/menu/:id', async (req, res) => {
+app.delete('/api/menu/:id', adminOnly, async (req, res) => {
   try {
     const data = await readMenuData();
     const items = (data.items || []).filter(item => item.id !== req.params.id);
@@ -1208,7 +1214,7 @@ app.post('/api/menu/migrate-categories', async (req, res) => {
 });
 
 // Update menu message
-app.put('/api/menu/message', async (req, res) => {
+app.put('/api/menu/message', adminOnly, async (req, res) => {
   try {
     const { message } = req.body;
     
@@ -1261,7 +1267,7 @@ app.get('/api/airbnb', async (req, res) => {
 });
 
 // Add Airbnb object (admin only - should be protected by password)
-app.post('/api/airbnb', async (req, res) => {
+app.post('/api/airbnb', adminOnly, async (req, res) => {
   try {
     const { embedCode, pros, cons, price, pricePerPerson, country } = req.body;
     
@@ -1339,7 +1345,7 @@ app.post('/api/airbnb', async (req, res) => {
 });
 
 // Update Airbnb object
-app.put('/api/airbnb/:id', async (req, res) => {
+app.put('/api/airbnb/:id', adminOnly, async (req, res) => {
   try {
     const { embedCode, pros, cons, price, pricePerPerson, country } = req.body;
     
@@ -1396,7 +1402,7 @@ app.put('/api/airbnb/:id', async (req, res) => {
 });
 
 // Delete Airbnb object
-app.delete('/api/airbnb/:id', async (req, res) => {
+app.delete('/api/airbnb/:id', adminOnly, async (req, res) => {
   try {
     const data = await readAirbnbData();
     const objects = (data.objects || []).filter(obj => obj.id !== req.params.id);
@@ -1426,7 +1432,7 @@ app.get('/api/voters', async (req, res) => {
 });
 
 // Add voter (name)
-app.post('/api/voters', async (req, res) => {
+app.post('/api/voters', adminOnly, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name || !name.trim()) {
@@ -1451,7 +1457,7 @@ app.post('/api/voters', async (req, res) => {
 });
 
 // Delete voter (name)
-app.delete('/api/voters/:name', async (req, res) => {
+app.delete('/api/voters/:name', adminOnly, async (req, res) => {
   try {
     const name = decodeURIComponent(req.params.name);
     const data = await readVotersData();
@@ -1564,7 +1570,7 @@ app.delete('/api/airbnb/:id/vote', async (req, res) => {
 
 
 // Fetch metadata from Airbnb URL
-app.post('/api/airbnb/fetch-metadata', async (req, res) => {
+app.post('/api/airbnb/fetch-metadata', adminOnly, async (req, res) => {
   try {
     const { url } = req.body;
     
@@ -1573,7 +1579,8 @@ app.post('/api/airbnb/fetch-metadata', async (req, res) => {
     }
 
     // Check if URL is Airbnb URL
-    if (!url.includes('airbnb.com')) {
+    // tylko https i host airbnb.* (bez tego dalo sie wymusic zapytanie do adresow wewnetrznych: SSRF)
+    if (typeof url !== 'string' || !/^https:\/\/([a-z0-9-]+\.)*airbnb\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})(\/|$)/i.test(url.trim())) {
       return res.status(400).json({ error: 'URL musi być z Airbnb' });
     }
 
