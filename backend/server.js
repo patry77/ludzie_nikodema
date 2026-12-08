@@ -19,9 +19,34 @@ const UPLOADS_DIR = path.join(__dirname, 'uploads');
 // za nginx (+ Cloudflare): req.ip i req.secure z naglowkow X-Forwarded-*
 if (!app.get('trust proxy')) app.set('trust proxy', 1);
 
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
+  // wiki i panel admina nie mogą być osadzane w cudzych ramkach (clickjacking)
+  if (/^\/(wiki|admin)(\/|$)/.test(req.path)) {
+    res.set('X-Frame-Options', 'SAMEORIGIN');
+    res.set('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+  }
+  next();
+});
+
 app.use(cors());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Globalne parsery (do 50 MB) omijaja /api/wiki: tam kazda trasa ma wlasny limit, a niezalogowany nie moze
+// zmusic serwera do parsowania wielkiego JSON-a (logowanie/rejestracja: 20 kB).
+const globalJson = express.json({ limit: '50mb' });
+const globalUrlencoded = express.urlencoded({ extended: true, limit: '50mb' });
+const isWikiApi = (req) => req.path === '/api/wiki' || req.path.startsWith('/api/wiki/');
+app.use((req, res, next) => (isWikiApi(req) ? next() : globalJson(req, res, next)));
+app.use((req, res, next) => (isWikiApi(req) ? next() : globalUrlencoded(req, res, next)));
+const smallWikiJson = express.json({ limit: '20kb' });
+app.use(['/api/wiki/auth', '/api/wiki/admin'], (req, res, next) =>
+  smallWikiJson(req, res, (err) => {
+    if (!err) return next();
+    res.status(err.status === 413 ? 413 : 400).json({ error: 'Nieprawidłowe dane żądania' });
+  })
+);
 app.use(express.static(path.join(__dirname, '../frontend/build')));
 app.use('/uploads', express.static(UPLOADS_DIR));
 
