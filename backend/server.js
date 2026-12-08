@@ -374,7 +374,13 @@ app.delete('/api/archives/:id', async (req, res) => {
 
 // ---------- Quiz questions (teleturniej) ----------
 // Trasy pytan, edycji i wgrywania zdjec/filmow: backend/questionRoutes.js
-const { readQuestions } = require('./questionRoutes')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data') });
+const { readQuestions } = require('./questionRoutes')({
+  app,
+  isAdminRequest,
+  // konto wiki zalogowane w tej przegladarce (wikiAuth powstaje nizej) - wlasciciel pytan
+  getUser: (req) => (wikiAuthRef ? wikiAuthRef.userFromSession(req) : null),
+  dataDir: path.join(__dirname, 'data'),
+});
 require('./suggestionRoutes')({ app, isAdminRequest, dataDir: path.join(__dirname, 'data') });
 
 // ---------- Wiki (tylko dla zatwierdzonych kont) ----------

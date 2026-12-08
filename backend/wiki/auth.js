@@ -730,13 +730,18 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
   // Synchroniczne sprawdzenie sesji administratora (do isAdminRequest). Dla zapisow (nie GET) wymaga zgodnego Origin
   // (ochrona CSRF dla zwyklych tras panelu, ktore nie maja naglowka X-Wiki-Client). Blad bazy = brak uprawnien.
   function adminFromSession(req) {
+    return userFromSession(req, true);
+  }
+
+  // Zalogowany uzytkownik (dowolna rola) albo null - do tras poza /api/wiki (np. "moje pytania"); te same reguly Origin
+  function userFromSession(req, adminOnlyRole = false) {
     let s = null;
     try {
       s = readSession(req);
     } catch (e) {
       return null;
     }
-    if (!s || s.user.role !== 'admin') return null;
+    if (!s || (adminOnlyRole && s.user.role !== 'admin')) return null;
     if (!SAFE_METHODS.has(req.method)) {
       if (req.get('sec-fetch-site') === 'cross-site') return null;
       const origin = req.get('origin');
@@ -756,7 +761,7 @@ module.exports = function registerWikiAuth({ app, isAdminRequest, dataDir, isPas
     return publicUser(s.user);
   }
 
-  return { requireUser, publicUser, csrfGuard, flush, close, shutdown, adminFromSession, countActiveAdmins };
+  return { requireUser, publicUser, csrfGuard, flush, close, shutdown, adminFromSession, userFromSession: (req) => userFromSession(req, false), countActiveAdmins };
 };
 
 module.exports.passwordProblem = passwordProblem;

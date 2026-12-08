@@ -13,6 +13,7 @@ import EmbedTestPage from './components/EmbedTestPage';
 import MikolajkiPage from './components/MikolajkiPage';
 import ArchivePage from './components/ArchivePage';
 import TeleturniejPage from './components/TeleturniejPage';
+import MyQuestionsPage from './components/MyQuestionsPage';
 import { QuizHubPage, HostPage, TvPage, PlayerPage, JoinCodePage, TestConsolePage } from './quiz/QuizPages';
 import Navbar from './components/Navbar';
 import Snowflakes from './components/Snowflakes';
@@ -48,7 +49,8 @@ const Shell = () => {
           <Route path="/tvmenu" element={<TVMenuPage />} />
           <Route path="/mikolajki" element={<MikolajkiPage />} />
           <Route path="/teleturniej" element={<TeleturniejPage />} />
-          <Route path="/teleturniej/gry" element={<QuizHubPage />} />
+          <Route path="/teleturniej/moje" element={<MyQuestionsPage />} />
+          <Route path="/teleturniej/gry"element={<QuizHubPage />} />
           <Route path="/teleturniej/dolacz" element={<JoinCodePage />} />
           <Route path="/teleturniej/gra/:code" element={<PlayerPage />} />
           <Route path="/teleturniej/gra/:code/tv" element={<TvPage />} />

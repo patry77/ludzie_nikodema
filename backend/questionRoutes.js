@@ -53,7 +53,7 @@ function sniffExt(buf) {
   return null;
 }
 
-module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir }) {
+module.exports = function registerQuestionRoutes({ app, isAdminRequest, getUser = () => null, dataDir }) {
   const QUESTIONS_FILE = path.join(dataDir, 'questions.json');
   const MEDIA_DIR = path.join(dataDir, 'question-media');
   const attempts = new Map(); // ip -> [timestamps]
@@ -340,6 +340,9 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
       const built = await buildQuestion(req.body || {}, { id: uuidv4() });
       if (built.error) return res.status(400).json({ error: built.error });
       built.question.dodano = new Date().toISOString();
+      // zalogowany (konto wiki) = wlasciciel pytania; anonimowe pytania nie maja autora
+      const owner = getUser(req);
+      if (owner) built.question.autor = owner.id;
       const data = await readQuestions();
       data.questions.push(built.question);
       await writeQuestions(data);
@@ -379,59 +382,108 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
     }
   });
 
-  // Edycja pytania (admin) albo tylko etykieta "inside" ({ inside: true|false }).
+  // Wspolna edycja pytania (admin i wlasciciel). Zwraca { status, body }; zapisuje zmiany w `data`.
   // Edycja: pola pytanie/odpowiedzi/multimedia sa opcjonalne - czego nie ma w zadaniu, to zostaje bez zmian.
   // Odpowiedzi (odp_a..d, poprawna_odpowiedz) mozna pominac, wtedy nie sa ani wysylane, ani zmieniane.
+  async function applyEdit(data, q, body, { allowBank }) {
+    const editKeys = ['pytanie', 'media', 'odp_a', 'odp_b', 'odp_c', 'odp_d', 'poprawna_odpowiedz', 'bank', 'kategoria'];
+    const isEdit = editKeys.some((k) => body[k] !== undefined);
+
+    if (!isEdit) {
+      if (typeof body.inside !== 'boolean') return { status: 400, body: { error: 'Pole inside musi być true lub false' } };
+      if (body.inside) q.inside = true;
+      else delete q.inside;
+      await writeQuestions(data);
+      return { status: 200, body: { success: true, id: q.id, inside: !!q.inside } };
+    }
+
+    const input = { ...q, ...body, typ: q.typ };
+    if (body.media === undefined) {
+      // multimediow nie ruszamy
+      input.media = q.media || '';
+      input.link = q.link || '';
+      input.start = q.start;
+      input.end = q.end;
+      input.upload = '';
+    } else {
+      input.link = body.link === undefined ? '' : body.link;
+      input.start = body.start;
+      input.end = body.end;
+      input.upload = body.upload === undefined ? '' : body.upload;
+    }
+    // nazwana baza pytan (np. "Internet") i kategoria zostaja przy edycji; baze mozna zmienic polem `bank` (puste = glowna) - tylko admin
+    const bank = !allowBank || body.bank === undefined ? q.bank || '' : typeof body.bank === 'string' ? body.bank.trim().slice(0, 40) : '';
+    const built = await buildQuestion(input, {
+      id: q.id,
+      dodano: q.dodano,
+      ...(q.autor ? { autor: q.autor } : {}),
+      ...(q.inside ? { inside: true } : {}),
+      ...(bank ? { bank } : {}),
+    });
+    if (built.error) return { status: 400, body: { error: built.error } };
+    const oldLink = q.link;
+    built.question.edytowano = new Date().toISOString();
+    data.questions[data.questions.indexOf(q)] = built.question;
+    await writeQuestions(data);
+    if (oldLink && oldLink !== built.question.link) await removeIfUnused(oldLink, data.questions);
+    return { status: 200, body: { success: true, id: q.id } };
+  }
+
+  // Edycja pytania (admin) albo tylko etykieta "inside" ({ inside: true|false }).
   app.patch('/api/questions/:id', async (req, res) => {
     try {
       if (!isAdminRequest(req)) return res.status(401).json({ error: 'Brak uprawnień' });
       const data = await readQuestions();
       const q = data.questions.find((x) => x.id === req.params.id);
       if (!q) return res.status(404).json({ error: 'Nie znaleziono pytania' });
-      const body = req.body || {};
-      const editKeys = ['pytanie', 'media', 'odp_a', 'odp_b', 'odp_c', 'odp_d', 'poprawna_odpowiedz', 'bank', 'kategoria'];
-      const isEdit = editKeys.some((k) => body[k] !== undefined);
-
-      if (!isEdit) {
-        if (typeof body.inside !== 'boolean') return res.status(400).json({ error: 'Pole inside musi być true lub false' });
-        if (body.inside) q.inside = true;
-        else delete q.inside;
-        await writeQuestions(data);
-        return res.json({ success: true, id: q.id, inside: !!q.inside });
-      }
-
-      const input = { ...q, ...body, typ: q.typ };
-      if (body.media === undefined) {
-        // multimediow nie ruszamy
-        input.media = q.media || '';
-        input.link = q.link || '';
-        input.start = q.start;
-        input.end = q.end;
-        input.upload = '';
-      } else {
-        input.link = body.link === undefined ? '' : body.link;
-        input.start = body.start;
-        input.end = body.end;
-        input.upload = body.upload === undefined ? '' : body.upload;
-      }
-      // nazwana baza pytan (np. "Internet") i kategoria zostaja przy edycji; baze mozna zmienic polem `bank` (puste = glowna)
-      const bank = body.bank === undefined ? q.bank || '' : typeof body.bank === 'string' ? body.bank.trim().slice(0, 40) : '';
-      const built = await buildQuestion(input, {
-        id: q.id,
-        dodano: q.dodano,
-        ...(q.inside ? { inside: true } : {}),
-        ...(bank ? { bank } : {}),
-      });
-      if (built.error) return res.status(400).json({ error: built.error });
-      const oldLink = q.link;
-      built.question.edytowano = new Date().toISOString();
-      const idx = data.questions.indexOf(q);
-      data.questions[idx] = built.question;
-      await writeQuestions(data);
-      if (oldLink && oldLink !== built.question.link) await removeIfUnused(oldLink, data.questions);
-      res.json({ success: true, id: q.id });
+      const r = await applyEdit(data, q, req.body || {}, { allowBank: true });
+      res.status(r.status).json(r.body);
     } catch (error) {
       console.error('Error updating question:', error);
+      res.status(500).json({ error: 'Błąd serwera' });
+    }
+  });
+
+  // ---------- Moje pytania (zalogowane konto wiki) ----------
+  const NEED_LOGIN = { error: 'Zaloguj się na swoje konto, aby zobaczyć swoje pytania.', code: 'login' };
+
+  // Lista wlasnych pytan - razem z odpowiedziami (autor widzi swoje)
+  app.get('/api/questions/mine', async (req, res) => {
+    try {
+      const user = getUser(req);
+      if (!user) return res.status(401).json(NEED_LOGIN);
+      res.set('Cache-Control', 'no-store');
+      const data = await readQuestions();
+      const mine = data.questions.filter((q) => q.autor === user.id).sort((a, b) => String(b.dodano || '').localeCompare(String(a.dodano || '')));
+      res.json({ questions: mine.map(({ autor, ...rest }) => rest) });
+    } catch (error) {
+      console.error('Error listing own questions:', error);
+      res.status(500).json({ error: 'Błąd serwera' });
+    }
+  });
+
+  // Edycja wlasnego pytania: tresc, odpowiedzi, kategoria, "inside" i (dla multimediow z linku) link / fragment
+  app.patch('/api/questions/mine/:id', async (req, res) => {
+    try {
+      const user = getUser(req); // zapis: getUser sprawdza tez Origin (CSRF)
+      if (!user) return res.status(401).json(NEED_LOGIN);
+      const data = await readQuestions();
+      const q = data.questions.find((x) => x.id === req.params.id);
+      if (!q || q.autor !== user.id) return res.status(404).json({ error: 'Nie znaleziono pytania' });
+      const body = { ...(req.body || {}) };
+      delete body.bank;
+      delete body.upload; // wlasciciel nie podmienia plikow na serwerze
+      if (body.media !== undefined && body.media !== (q.media || '')) {
+        return res.status(400).json({ error: 'Rodzaju multimediów nie można zmienić – dodaj nowe pytanie.' });
+      }
+      if (body.media !== undefined && q.media && fileOfLink(q.link)) {
+        // pytanie z wlasnym plikiem: zostaje ten sam plik
+        body.link = q.link;
+      }
+      const r = await applyEdit(data, q, body, { allowBank: false });
+      res.status(r.status).json(r.body);
+    } catch (error) {
+      console.error('Error updating own question:', error);
       res.status(500).json({ error: 'Błąd serwera' });
     }
   });
