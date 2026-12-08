@@ -176,7 +176,7 @@ const Navbar = () => {
         borderBottom: '1px solid rgba(var(--accent-rgb), 0.25)',
       }}
     >
-      <Box sx={{ width: '100%', px: { xs: 2, md: 3 }, py: 1.25, display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2 } }}>
+      <Box sx={{ width: '100%', px: { xs: 2, md: 3 }, py: 1.25, display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2 }, [WIDE]: { display: 'grid', gridTemplateColumns: '1fr auto 1fr' } }}>
         <Typography
           component={Link}
           to="/"
@@ -186,7 +186,7 @@ const Navbar = () => {
           <Logo size={42} />
         </Typography>
 
-        {/* menu wyrownane do lewej, tuz za logo */}
+        {/* logo po lewej, menu posrodku, panel uzytkownika po prawej */}
         <Box sx={{ display: 'none', [WIDE]: { display: 'flex' }, gap: 0.5, flexWrap: 'nowrap' }}>
           {links.map((l) => (
             <Button
@@ -207,7 +207,7 @@ const Navbar = () => {
         </Box>
 
         {/* panel uzytkownika po prawej */}
-        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+        <Box sx={{ ml: 'auto', justifySelf: 'end', display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
           <AccountArea />
           <IconButton
             aria-label="Menu nawigacji"
