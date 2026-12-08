@@ -1670,7 +1670,7 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/build/index.html'));
 });
 
-const httpServer = app.listen(PORT, '0.0.0.0', () => {
+const httpServer = app.listen(PORT, process.env.BIND_HOST || '127.0.0.1', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`SMTP configured: ${process.env.SMTP_HOST ? 'Yes' : 'No'}`);

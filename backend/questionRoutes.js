@@ -65,7 +65,7 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, dataDir 
   function transcode(srcPath, outPath) {
     return new Promise((resolve, reject) => {
       const vf = "scale='trunc(min(1,min(1280/iw,720/ih))*iw/2)*2':'trunc(min(1,min(1280/iw,720/ih))*ih/2)*2'";
-      const args = ['-y', '-i', srcPath, '-vf', vf, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-maxrate', '2500k', '-bufsize', '5000k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', '-threads', '1', '-f', 'mp4', outPath];
+      const args = ['-y', '-nostdin', '-protocol_whitelist', 'file', '-i', srcPath, '-vf', vf, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-maxrate', '2500k', '-bufsize', '5000k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', '-threads', '1', '-f', 'mp4', outPath];
       // na Linuksie z najnizszym priorytetem, zeby nie spowalniac gier
       const linux = process.platform === 'linux';
       const child = spawn(linux ? 'nice' : 'ffmpeg', linux ? ['-n', '19', 'ffmpeg', ...args] : args, { stdio: ['ignore', 'ignore', 'pipe'] });
