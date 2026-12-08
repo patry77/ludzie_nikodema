@@ -81,7 +81,7 @@ const AccountArea = ({ onNavigate }) => {
           </Box>
         </Box>
         <Divider sx={{ borderColor: 'rgba(var(--accent-rgb),0.25)' }} />
-        <MenuItem onClick={() => go('/wiki/konto')}>
+        <MenuItem onClick={() => go('/konto')}>
           <ListItemIcon sx={{ minWidth: 30 }}>⚙️</ListItemIcon>Ustawienia konta
         </MenuItem>
         <MenuItem onClick={() => go('/teleturniej/moje')}>
@@ -176,20 +176,18 @@ const Navbar = () => {
         borderBottom: '1px solid rgba(var(--accent-rgb), 0.25)',
       }}
     >
-      <Box sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 3 }, py: 1.25, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2 }, minWidth: 0 }}>
-          <Typography
-            component={Link}
-            to="/"
-            aria-label="Ludzie Nikodema - strona główna"
-            sx={{ textDecoration: 'none', display: 'flex', alignItems: 'center', flexShrink: 0 }}
-          >
-            <Logo size={42} />
-          </Typography>
-          <AccountArea />
-        </Box>
+      <Box sx={{ width: '100%', px: { xs: 2, md: 3 }, py: 1.25, display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2 } }}>
+        <Typography
+          component={Link}
+          to="/"
+          aria-label="Ludzie Nikodema - strona główna"
+          sx={{ textDecoration: 'none', display: 'flex', alignItems: 'center', flexShrink: 0 }}
+        >
+          <Logo size={42} />
+        </Typography>
 
-        <Box sx={{ display: 'none', [WIDE]: { display: 'flex' }, gap: 0.5 }}>
+        {/* menu wyrownane do lewej, tuz za logo */}
+        <Box sx={{ display: 'none', [WIDE]: { display: 'flex' }, gap: 0.5, flexWrap: 'nowrap' }}>
           {links.map((l) => (
             <Button
               key={l.to}
@@ -208,13 +206,17 @@ const Navbar = () => {
           ))}
         </Box>
 
-        <IconButton
-          aria-label="Menu nawigacji"
-          onClick={() => setOpen(true)}
-          sx={{ display: 'inline-flex', [WIDE]: { display: 'none' }, color: 'var(--ink)' }}
-        >
-          <MenuIcon />
-        </IconButton>
+        {/* panel uzytkownika po prawej */}
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+          <AccountArea />
+          <IconButton
+            aria-label="Menu nawigacji"
+            onClick={() => setOpen(true)}
+            sx={{ display: 'inline-flex', [WIDE]: { display: 'none' }, color: 'var(--ink)' }}
+          >
+            <MenuIcon />
+          </IconButton>
+        </Box>
       </Box>
       <Garland kind={preset.garland} colors={preset.colors.garland} />
 

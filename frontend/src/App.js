@@ -15,6 +15,7 @@ import MikolajkiPage from './components/MikolajkiPage';
 import ArchivePage from './components/ArchivePage';
 import TeleturniejPage from './components/TeleturniejPage';
 import MyQuestionsPage from './components/MyQuestionsPage';
+import AccountSettingsPage from './components/AccountPage';
 import { QuizHubPage, HostPage, TvPage, PlayerPage, JoinCodePage, TestConsolePage } from './quiz/QuizPages';
 import Navbar from './components/Navbar';
 import Snowflakes from './components/Snowflakes';
@@ -57,6 +58,7 @@ const Shell = () => {
           <Route path="/teleturniej/gra/:code/tv" element={<TvPage />} />
           <Route path="/teleturniej/gra/:code/prowadzacy" element={<HostPage />} />
           <Route path="/teleturniej/gra/:code/test" element={<TestConsolePage />} />
+          <Route path="/konto" element={<AccountSettingsPage />} />
           <Route path="/archiwum" element={<ArchivePage />} />
           <Route path="/wiki/*" element={<Suspense fallback={null}><WikiApp /></Suspense>} />
           <Route path="/wakacje" element={<WakacjePage />} />

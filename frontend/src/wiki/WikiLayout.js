@@ -15,7 +15,7 @@ const NAV = [
   { to: '/wiki/kategorie', label: '🏷️ Kategorie' },
   { to: '/wiki/wszystkie', label: '📄 Wszystkie strony' },
   { to: '/wiki/kosz', label: '🗑️ Kosz' },
-  { to: '/wiki/konto', label: '👤 Moje konto' },
+  { to: '/konto', label: '👤 Ustawienia konta' },
 ];
 
 const navSx = (active) => ({

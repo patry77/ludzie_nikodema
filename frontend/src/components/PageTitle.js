@@ -33,6 +33,8 @@ const PageTitle = () => {
     } else if (p === '/wiki' || p.startsWith('/wiki/')) {
       // podstrony wiki ustawiaja wlasny tytul po wczytaniu strony
       title = 'Wiki - Ludzie Nikodema 📚';
+    } else if (p === '/konto') {
+      title = 'Ustawienia konta - Ludzie Nikodema ⚙️';
     } else if (p === '/propozycje') {
       title = 'Propozycje - Ludzie Nikodema 💡';
     } else if (p === '/wakacje') {

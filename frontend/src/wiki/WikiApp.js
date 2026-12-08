@@ -10,7 +10,6 @@ import PageView from './PageView';
 import Editor from './Editor';
 import HistoryPage from './HistoryPage';
 import { AllPagesPage, CategoriesPage, CategoryPage, RecentPage, SearchPage, TrashPage } from './ListPages';
-import AccountPage from './AccountPage';
 import { Card, GhostButton, Loading, PageHeading } from './wikiUi';
 import './wiki.css';
 
@@ -61,7 +60,7 @@ const WikiRoutes = () => {
           <Route path="kategoria/:name" element={<CategoryPage />} />
           <Route path="wszystkie" element={<AllPagesPage />} />
           <Route path="kosz" element={<TrashPage />} />
-          <Route path="konto" element={<AccountPage />} />
+          <Route path="konto" element={<Navigate to="/konto" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </WikiLayout>

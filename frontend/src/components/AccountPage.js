@@ -1,13 +1,12 @@
-// Konto wiki: wyswietlana nazwa, zmiana hasla, wylogowanie (tu i ze wszystkich urzadzen)
+// Ustawienia konta (strona /konto): awatar, wyswietlana nazwa, zmiana hasla, wylogowanie (tu i ze wszystkich urzadzen)
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Box, TextField, Typography } from '@mui/material';
-import { api } from './wikiApi';
-import { PasswordField, useWikiAuth } from './WikiAuth';
-import UserAvatar from '../components/UserAvatar';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Alert, Box, Container, TextField, Typography } from '@mui/material';
+import { api } from '../wiki/wikiApi';
+import { PasswordField, useWikiAuth } from '../wiki/WikiAuth';
+import UserAvatar from './UserAvatar';
 import { PhotoPicker } from '../quiz/Avatar';
-import { setWikiTitle } from './PageView';
-import { alertSx, Card, dangerButtonSx, fieldSx, GhostButton, GoldButton, linkSx, PageHeading } from './wikiUi';
+import { alertSx, Card, dangerButtonSx, fieldSx, GhostButton, GoldButton, linkSx, PageHeading } from '../wiki/wikiUi';
 
 const Section = ({ title, children }) => (
   <Box sx={{ mt: 3, pt: 2.5, borderTop: '1px solid rgba(var(--accent-rgb),0.2)' }}>
@@ -26,7 +25,9 @@ const AccountPage = () => {
   const [busy, setBusy] = useState('');
   const [avatarMsg, setAvatarMsg] = useState(null);
 
-  useEffect(() => setWikiTitle('Moje konto'), []);
+  useEffect(() => {
+    document.title = 'Ustawienia konta - Ludzie Nikodema ⚙️';
+  }, []);
 
   const saveName = async (e) => {
     e.preventDefault();
@@ -96,12 +97,12 @@ const AccountPage = () => {
     if (all && !window.confirm('Wylogować ze wszystkich urządzeń, także z tego?')) return;
     setBusy(all ? 'all' : 'one');
     await logout(all).catch(() => {});
-    navigate('/wiki/logowanie', { replace: true });
+    navigate('/', { replace: true });
   };
 
   return (
     <Card>
-      <PageHeading sub={`Login: ${user.username}${user.role === 'admin' ? ' · administrator' : ''}`}>Moje konto</PageHeading>
+      <PageHeading sub={`Login: ${user.username}${user.role === 'admin' ? ' · administrator' : ''}`}>Ustawienia konta</PageHeading>
       {user.role === 'admin' && (
         <Typography sx={{ fontSize: '0.9rem' }}>
           <Box component={Link} to="/admin" sx={linkSx}>🔐 Panel administratora</Box>
@@ -156,4 +157,16 @@ const AccountPage = () => {
   );
 };
 
-export default AccountPage;
+// Strona /konto: tylko dla zalogowanych (gosc trafia na logowanie i wraca tutaj)
+const AccountSettingsPage = () => {
+  const auth = useWikiAuth();
+  if (!auth || auth.status === 'loading') return <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)', py: 10, position: 'relative', zIndex: 20 }}>Ładowanie...</Typography>;
+  if (auth.status !== 'user') return <Navigate to="/wiki/logowanie?next=%2Fkonto" replace />;
+  return (
+    <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 }, position: 'relative', zIndex: 20 }}>
+      <AccountPage />
+    </Container>
+  );
+};
+
+export default AccountSettingsPage;
