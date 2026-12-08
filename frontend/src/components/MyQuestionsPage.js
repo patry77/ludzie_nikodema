@@ -6,6 +6,7 @@ import MarqueeSign from '../quiz/MarqueeSign';
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
 const LETTERS = ['a', 'b', 'c', 'd'];
+const chipSx = { background: 'var(--gold)', color: '#1a1205', fontWeight: 700 };
 const MEDIA_LABEL = { muzyka: '🎵 muzyka', wideo: '🎬 wideo', zdjecie: '📷 zdjęcie' };
 
 // "1:23" / "83" -> sekundy; puste = 0; blad = NaN
@@ -144,14 +145,14 @@ const EditForm = ({ q, categories, onSaved, onCancel }) => {
       )}
       <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer' }}>
         <input type="checkbox" checked={f.inside} onChange={(e) => setF((x) => ({ ...x, inside: e.target.checked }))} />
-        <Typography variant="body2">Tylko dla paczki znajomych (inside)</Typography>
+        <Typography variant="body2" sx={{ color: '#fff' }}>Tylko dla paczki znajomych (inside)</Typography>
       </Box>
       {error && <Alert severity="error">{error}</Alert>}
       <Stack direction="row" spacing={1.5}>
         <Button type="submit" variant="contained" disabled={saving}>
           {saving ? 'Zapisywanie…' : 'Zapisz zmiany'}
         </Button>
-        <Button type="button" onClick={onCancel} disabled={saving}>
+        <Button type="button" onClick={onCancel} disabled={saving} sx={{ color: '#fff' }}>
           Anuluj
         </Button>
       </Stack>
@@ -164,6 +165,7 @@ const MyQuestionsPage = () => {
   const [state, setState] = useState({ loading: true, questions: [], error: '', needLogin: false });
   const [editing, setEditing] = useState('');
   const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -181,6 +183,22 @@ const MyQuestionsPage = () => {
     load();
   }, [load]);
 
+  const remove = async (q) => {
+    if (!window.confirm(`Usunąć to pytanie na stałe?
+
+${q.pytanie}`)) return;
+    setSaved(false);
+    try {
+      const res = await fetch(`${API_URL}/questions/mine/${encodeURIComponent(q.id)}`, { method: 'DELETE', credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Nie udało się usunąć pytania.');
+      setNotice('Pytanie usunięte.');
+      load();
+    } catch (e) {
+      setState((s) => ({ ...s, error: e.message }));
+    }
+  };
+
   const categories = [...new Set(state.questions.map((q) => q.kategoria).filter(Boolean))];
 
   return (
@@ -189,7 +207,7 @@ const MyQuestionsPage = () => {
       <Container maxWidth="md" sx={{ position: 'relative', zIndex: 20, py: { xs: 4, md: 6 } }}>
         <MarqueeSign kicker="📝 Twoje pytania 📝" title="MOJE PYTANIA" sx={{ mb: { xs: 3, md: 4 } }} />
         <Box sx={{ display: 'flex', gap: 1.5, mb: 3, flexWrap: 'wrap' }}>
-          <Button component={RouterLink} to="/teleturniej" variant="outlined">
+          <Button component={RouterLink} to="/teleturniej" variant="outlined" sx={{ color: '#fff', borderColor: 'rgba(255,255,255,0.6)', background: 'rgba(5,15,70,0.7)' }}>
             ← Dodaj nowe pytanie
           </Button>
         </Box>
@@ -206,6 +224,7 @@ const MyQuestionsPage = () => {
           </Alert>
         )}
         {saved && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>Zmiany zapisane.</Alert>}
+        {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert>}
         {!state.loading && !state.needLogin && !state.error && state.questions.length === 0 && (
           <Alert severity="info">Nie masz jeszcze pytań przypisanych do konta. Dodaj pytanie, będąc zalogowanym w wiki, a pojawi się tutaj.</Alert>
         )}
@@ -214,10 +233,10 @@ const MyQuestionsPage = () => {
           {state.questions.map((q) => (
             <Box key={q.id} sx={{ background: 'rgba(5,15,70,0.92)', border: '2px solid var(--gold)', borderRadius: 2, p: { xs: 2, sm: 3 }, color: '#fff' }}>
               <Stack direction="row" spacing={1} sx={{ mb: 1, flexWrap: 'wrap', rowGap: 1 }}>
-                <Chip size="small" label={q.typ === 'abcd' ? 'ABCD' : 'otwarte'} />
-                {q.media && <Chip size="small" label={MEDIA_LABEL[q.media] || q.media} />}
-                {q.kategoria && <Chip size="small" label={q.kategoria} />}
-                {q.inside && <Chip size="small" label="inside" />}
+                <Chip size="small" sx={chipSx} label={q.typ === 'abcd' ? 'ABCD' : 'otwarte'} />
+                {q.media && <Chip size="small" sx={chipSx} label={MEDIA_LABEL[q.media] || q.media} />}
+                {q.kategoria && <Chip size="small" sx={chipSx} label={q.kategoria} />}
+                {q.inside && <Chip size="small" sx={chipSx} label="inside" />}
               </Stack>
               <Typography sx={{ fontWeight: 700, fontSize: '1.1rem', whiteSpace: 'pre-wrap' }}>{q.pytanie}</Typography>
               {editing === q.id ? (
@@ -251,12 +270,17 @@ const MyQuestionsPage = () => {
                       variant="outlined"
                       onClick={() => {
                         setSaved(false);
+                        setNotice('');
                         setEditing(q.id);
                       }}
+                      sx={{ color: '#fff', borderColor: 'rgba(255,255,255,0.6)' }}
                     >
                       ✏️ Edytuj
                     </Button>
-                    <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                    <Button size="small" variant="outlined" color="error" onClick={() => remove(q)} sx={{ color: '#ff9c9c', borderColor: '#ff9c9c' }}>
+                      🗑️ Usuń
+                    </Button>
+                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.8)' }}>
                       Dodano: {fmtDate(q.dodano)}
                       {q.edytowano ? ` · edytowano: ${fmtDate(q.edytowano)}` : ''}
                     </Typography>

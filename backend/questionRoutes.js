@@ -488,6 +488,24 @@ module.exports = function registerQuestionRoutes({ app, isAdminRequest, getUser 
     }
   });
 
+  // Usuniecie wlasnego pytania (razem z wgranym plikiem, jesli nie uzywa go inne pytanie)
+  app.delete('/api/questions/mine/:id', async (req, res) => {
+    try {
+      const user = getUser(req);
+      if (!user) return res.status(401).json(NEED_LOGIN);
+      const data = await readQuestions();
+      const gone = data.questions.find((x) => x.id === req.params.id);
+      if (!gone || gone.autor !== user.id) return res.status(404).json({ error: 'Nie znaleziono pytania' });
+      data.questions = data.questions.filter((x) => x.id !== gone.id);
+      await writeQuestions(data);
+      await removeIfUnused(gone.link, data.questions);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting own question:', error);
+      res.status(500).json({ error: 'Błąd serwera' });
+    }
+  });
+
   app.delete('/api/questions/:id', async (req, res) => {
     try {
       if (!isAdminRequest(req)) return res.status(401).json({ error: 'Brak uprawnień' });

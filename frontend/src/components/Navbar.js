@@ -88,13 +88,15 @@ const Navbar = () => {
           <Logo size={42} />
         </Typography>
 
-        <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 0.5 }}>
+        <Box sx={{ display: { xs: 'none', lg: 'flex' }, gap: 0.5 }}>
           {links.map((l) => (
             <Button
               key={l.to}
               component={Link}
               to={l.to}
               sx={{
+                whiteSpace: 'nowrap',
+                px: 1.25,
                 color: isActive(l.to) ? '#1a1205' : 'var(--ink)',
                 background: isActive(l.to) ? 'linear-gradient(120deg, var(--gold-light), var(--gold) 55%, var(--gold-deep))' : 'transparent',
                 '&:hover': { background: isActive(l.to) ? undefined : 'rgba(255,255,255,0.1)' },
@@ -108,7 +110,7 @@ const Navbar = () => {
         <IconButton
           aria-label="Menu nawigacji"
           onClick={() => setOpen(true)}
-          sx={{ display: { xs: 'inline-flex', md: 'none' }, color: 'var(--ink)' }}
+          sx={{ display: { xs: 'inline-flex', lg: 'none' }, color: 'var(--ink)' }}
         >
           <MenuIcon />
         </IconButton>
