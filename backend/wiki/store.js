@@ -29,8 +29,8 @@ const INFOBOX_IMAGE_RE = /^\/api\/wiki\/media\/[a-f0-9-]{36}\.(jpg|png|webp|gif)
 const REVISION_CAP = 500;
 const RECENT_CAP = 1000;
 const SEARCH_CANDIDATES = 300;
-const MEDIA_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif)$/;
-const MEDIA_MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+const MEDIA_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif|mp4|webm)$/;
+const MEDIA_MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm' };
 
 class WikiError extends Error {
   constructor(status, code, message, extra = {}) {

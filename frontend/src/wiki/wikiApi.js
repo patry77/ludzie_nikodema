@@ -98,6 +98,40 @@ export const KIND_LABELS = {
   undelete: 'przywrócenie z kosza',
 };
 
+// Identyfikator filmu YouTube z linku (watch?v=, youtu.be/, shorts/, embed/, live/); null gdy to nie YouTube
+export function youtubeId(url) {
+  let u;
+  try {
+    u = new URL(String(url || '').trim());
+  } catch (e) {
+    return null;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.replace(/^(www\.|m\.)/, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else {
+      const m = /^\/(?:shorts|embed|live)\/([^/]+)/.exec(u.pathname);
+      if (m) id = m[1];
+    }
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+export const isVideoUrl = (src) => /^\/api\/wiki\/media\/[a-f0-9-]{36}\.(mp4|webm)$/.test(src || '');
+
+// Wgrywanie wideo z dysku (MP4/WebM, maks. 40 MB)
+export async function uploadVideo(file) {
+  if (!file || !/^video\/(mp4|webm)$/.test(file.type)) {
+    throw new ApiError('Można wgrać tylko wideo MP4 lub WebM.', 400);
+  }
+  if (file.size > 40 * 1024 * 1024) throw new ApiError('Wideo jest za duże (maks. 40 MB).', 413);
+  const data = await api('/media/video', { method: 'POST', raw: file });
+  return data.url;
+}
+
 // Wgrywanie obrazu: surowe bajty w ciele zadania
 export async function uploadImage(file) {
   if (!file || !/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {

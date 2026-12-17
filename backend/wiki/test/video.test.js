@@ -1,0 +1,96 @@
+'use strict';
+// Testy wideo na wiki: node backend/wiki/test/video.test.js (upload MP4/WebM, Range, odrzucanie smieci, limit)
+const assert = require('assert');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const registerWikiRoutes = require('../wikiRoutes');
+const { closeWikiDb } = require('../db');
+
+delete process.env.WIKI_DATA_KEY;
+const requireUser = (req, res, next) => {
+  const id = req.get('x-test-user');
+  if (!id) return res.status(401).json({ error: 'auth' });
+  req.wikiUser = { id, username: id, displayName: id };
+  next();
+};
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom', 'latin1'), Buffer.alloc(0x1000, 7)]);
+const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic', 'latin1'), Buffer.alloc(64)]);
+const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(4), Buffer.from('B\x82\x84webm', 'latin1'), Buffer.alloc(200, 5)]);
+
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-video-'));
+  const app = express();
+  app.use(express.json({ limit: '50mb' }));
+  const { store } = registerWikiRoutes({ app, requireUser, dataDir: dir, options: { videoLimit: 6 } });
+  await store.ready();
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, url, { raw, headers = {}, user = 'u1' } = {}) => {
+    const h = { ...headers };
+    if (user) h['x-test-user'] = user;
+    const r = await fetch(base + url, { method, headers: h, body: raw });
+    const ct = r.headers.get('content-type') || '';
+    return { status: r.status, headers: r.headers, data: ct.includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()) };
+  };
+  let fail = 0;
+  const t = async (name, fn) => { try { await fn(); console.log('PASS ', name); } catch (e) { fail++; console.log('FAIL ', name, '\n  ', e.message); } };
+
+  let mp4Url;
+  await t('mp4 i webm przyjmowane, obce pliki odrzucane', async () => {
+    let r = await call('POST', '/api/wiki/media/video', { raw: MP4 });
+    assert.strictEqual(r.status, 201);
+    assert.ok(/^\/api\/wiki\/media\/[0-9a-f-]{36}\.mp4$/.test(r.data.url));
+    mp4Url = r.data.url;
+    r = await call('POST', '/api/wiki/media/video', { raw: WEBM });
+    assert.strictEqual(r.status, 201);
+    assert.ok(r.data.url.endsWith('.webm'));
+    for (const bad of [HEIC, Buffer.from('<html>'.repeat(10)), Buffer.alloc(64)]) {
+      r = await call('POST', '/api/wiki/media/video', { raw: bad });
+      assert.strictEqual(r.status, 415);
+    }
+    r = await call('POST', '/api/wiki/media/video', { user: null, raw: MP4 });
+    assert.strictEqual(r.status, 401);
+    // zwykla trasa obrazow nie przyjmuje wideo
+    r = await call('POST', '/api/wiki/media', { raw: MP4 });
+    assert.strictEqual(r.status, 415);
+  });
+  await t('odczyt i zakresy Range', async () => {
+    let r = await call('GET', mp4Url);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('content-type'), 'video/mp4');
+    assert.strictEqual(r.headers.get('accept-ranges'), 'bytes');
+    assert.ok(r.data.equals(MP4));
+    r = await call('GET', mp4Url, { headers: { range: 'bytes=10-19' } });
+    assert.strictEqual(r.status, 206);
+    assert.strictEqual(r.headers.get('content-range'), `bytes 10-19/${MP4.length}`);
+    assert.ok(r.data.equals(MP4.subarray(10, 20)));
+    r = await call('GET', mp4Url, { headers: { range: 'bytes=-5' } });
+    assert.strictEqual(r.status, 206);
+    assert.ok(r.data.equals(MP4.subarray(MP4.length - 5)));
+    r = await call('GET', mp4Url, { headers: { range: `bytes=${MP4.length - 3}-` } });
+    assert.strictEqual(r.status, 206);
+    assert.strictEqual(r.data.length, 3);
+    r = await call('GET', mp4Url, { headers: { range: `bytes=${MP4.length + 5}-` } });
+    assert.strictEqual(r.status, 416);
+    r = await call('GET', mp4Url, { headers: { range: 'bytes=9-2' } });
+    assert.strictEqual(r.status, 416);
+    r = await call('GET', mp4Url, { user: null });
+    assert.strictEqual(r.status, 401);
+  });
+  await t('za duze wideo -> 413, limit zapytan -> 429', async () => {
+    const big = Buffer.concat([MP4, Buffer.alloc(40 * 1024 * 1024)]);
+    let r = await call('POST', '/api/wiki/media/video', { user: 'big', raw: big });
+    assert.strictEqual(r.status, 413);
+    for (let i = 0; i < 6; i++) await call('POST', '/api/wiki/media/video', { user: 'lim', raw: MP4 });
+    r = await call('POST', '/api/wiki/media/video', { user: 'lim', raw: MP4 });
+    assert.strictEqual(r.status, 429);
+  });
+
+  await new Promise((r) => server.close(r));
+  try { closeWikiDb(dir); } catch (e) { /* ignore */ }
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(fail ? `${fail} FAIL` : 'ALL PASS');
+  process.exit(fail ? 1 : 0);
+})();

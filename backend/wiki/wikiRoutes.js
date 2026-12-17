@@ -7,6 +7,16 @@ const { createStore, WikiError, MEDIA_NAME_RE: MEDIA_RE, MEDIA_MIME: MIME } = re
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MEDIA_MAX = 10 * 1024 * 1024;
+const VIDEO_MAX = 40 * 1024 * 1024;
+
+// Wideo rozpoznajemy po zawartosci: MP4 (box ftyp ze znana marka) albo WebM/Matroska (EBML)
+const MP4_BRAND_RE = /^(isom|iso\d|mp4\d|avc1|M4V |dash|mmp4|msnv|f4v )/;
+function sniffVideo(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 16) return null;
+  if (buf.toString('latin1', 4, 8) === 'ftyp' && MP4_BRAND_RE.test(buf.toString('latin1', 8, 12))) return 'mp4';
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3 && buf.subarray(0, 64).includes(Buffer.from('webm'))) return 'webm';
+  return null;
+}
 
 // Rozpoznanie typu obrazu po zawartosci (nie ufamy Content-Type ani nazwie). SVG celowo nieobslugiwane.
 function sniffImage(buf) {
@@ -68,6 +78,8 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
   const router = express.Router();
   const json = express.json({ limit: '3mb' });
   const raw = express.raw({ type: () => true, limit: MEDIA_MAX });
+  const rawVideo = express.raw({ type: () => true, limit: VIDEO_MAX });
+  const videoLimit = makeLimiter(options.videoLimit || 6);
 
   // przygotowanie danych (seed strony start) od razu przy starcie; bledy zglosza sie przy pierwszym zadaniu
   store.ready().catch((e) => console.error('Wiki: nie udało się wczytać danych:', e.message));
@@ -92,6 +104,7 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
   };
   const writes = limitWith(writeLimit);
   const uploads = limitWith(uploadLimit);
+  const videoUploads = limitWith(videoLimit);
 
   // Bledy parsowania ciala jako JSON z polskim komunikatem
   const parse = (parser) => (req, res, next) => parser(req, res, (err) => {
@@ -190,19 +203,52 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
     res.status(201).json({ url: `/api/wiki/media/${name}` });
   }));
 
+  // Wideo z dysku (MP4/WebM), osobny, mniejszy limit zapytan niz obrazy
+  router.post('/media/video', requireUser, videoUploads, parse(rawVideo), wrap(async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || !req.body.length) {
+      throw new WikiError(400, 'invalid', 'Wyślij plik wideo (MP4 lub WebM)');
+    }
+    const ext = sniffVideo(req.body);
+    if (!ext) throw new WikiError(415, 'bad-type', 'Nieobsługiwany format. Dozwolone: MP4 (H.264) lub WebM');
+    const name = await store.addMedia(ext, req.body, req.wikiUser);
+    res.status(201).json({ url: `/api/wiki/media/${name}` });
+  }));
+
   router.get('/media/:file', requireUser, wrap(async (req, res) => {
     const m = MEDIA_RE.exec(req.params.file);
     if (!m) throw new WikiError(404, 'missing', 'Nie ma takiego pliku');
     const media = await store.getMedia(m[0]);
     if (!media) throw new WikiError(404, 'missing', 'Nie ma takiego pliku');
-    res.set({
+    const total = media.data.length;
+    const headers = {
       'Content-Type': MIME[m[1]],
-      'Content-Length': String(media.data.length),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=86400',
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'Content-Disposition': 'inline',
-    });
+      'Accept-Ranges': 'bytes',
+    };
+    // Zakresy bajtow (Range) - potrzebne do przewijania wideo
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (range && (range[1] || range[2])) {
+      let start;
+      let end;
+      if (range[1] === '') {
+        start = Math.max(0, total - Number(range[2]));
+        end = total - 1;
+      } else {
+        start = Number(range[1]);
+        end = range[2] === '' ? total - 1 : Math.min(Number(range[2]), total - 1);
+      }
+      if (!(start <= end) || start >= total) {
+        res.set({ ...headers, 'Content-Range': `bytes */${total}` });
+        return res.status(416).end();
+      }
+      res.set({ ...headers, 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': String(end - start + 1) });
+      res.status(206);
+      return res.end(media.data.subarray(start, end + 1));
+    }
+    res.set({ ...headers, 'Content-Length': String(total) });
     res.end(media.data);
   }));
 
@@ -211,3 +257,4 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
 };
 
 module.exports.sniffImage = sniffImage;
+module.exports.sniffVideo = sniffVideo;

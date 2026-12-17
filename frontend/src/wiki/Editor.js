@@ -31,8 +31,10 @@ import {
   Link as LinkIcon,
   StrikethroughS as StrikeIcon,
   TableChart as TableIcon,
+  VideoLibrary as VideoIcon,
+  YouTube as YouTubeIcon,
 } from '@mui/icons-material';
-import { api, fmtDate, pagePath, slugify, uploadImage, userName } from './wikiApi';
+import { api, fmtDate, pagePath, slugify, uploadImage, uploadVideo, userName, youtubeId } from './wikiApi';
 import { useWikiAuth } from './WikiAuth';
 import { useWikiData } from './wikiData';
 import WikiMarkdown from './WikiMarkdown';
@@ -175,6 +177,7 @@ const Editor = ({ isNew: isNewRoute }) => {
   const [ac, setAc] = useState(null); // { query, start, top, left, index }
   const taRef = useRef(null);
   const fileRef = useRef(null);
+  const videoRef = useRef(null);
   const deferredContent = useDeferredValue(content);
   const deferredInfobox = useDeferredValue(infobox);
 
@@ -396,15 +399,27 @@ const Editor = ({ isNew: isNewRoute }) => {
   };
 
   // ---------- Obrazy ----------
+  const insertYoutube = () => {
+    const url = window.prompt('Adres filmu z YouTube (https://www.youtube.com/watch?v=… lub https://youtu.be/…):', 'https://');
+    if (url === null) return;
+    const id = youtubeId(url);
+    if (!id) {
+      setError('To nie wygląda na link do filmu z YouTube.');
+      return;
+    }
+    setError('');
+    insertBlock(`![Film z YouTube](https://www.youtube.com/watch?v=${id})`);
+  };
+
   const uploadFiles = async (files) => {
-    const imgs = Array.from(files || []).filter((f) => f.type.startsWith('image/'));
+    const imgs = Array.from(files || []).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
     if (!imgs.length) return;
     setError('');
     setUploading((n) => n + imgs.length);
     for (const f of imgs) {
       try {
-        const url = await uploadImage(f);
-        const alt = (f.name || 'obraz').replace(/\.[a-z0-9]+$/i, '').replace(/[[\]]/g, '');
+        const url = f.type.startsWith('video/') ? await uploadVideo(f) : await uploadImage(f);
+        const alt = (f.name || 'plik').replace(/\.[a-z0-9]+$/i, '').replace(/[[\]]/g, '');
         insertBlock(`![${alt}](${url})`);
       } catch (e) {
         setError(`${f.name || 'Obraz'}: ${e.message}`);
@@ -540,7 +555,10 @@ const Editor = ({ isNew: isNewRoute }) => {
       <ToolBtn title="Linia pozioma" onClick={() => insertBlock('---')}><RuleIcon fontSize="small" /></ToolBtn>
       <ToolBtn title="Obraz z dysku" onClick={() => fileRef.current && fileRef.current.click()}><ImageIcon fontSize="small" /></ToolBtn>
       <input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz obraz z dysku" />
-      {uploading > 0 && <Typography sx={{ ml: 1, fontSize: '0.85rem', color: 'var(--gold)' }} role="status">Wgrywanie obrazu…</Typography>}
+      <ToolBtn title="Wideo z dysku (MP4/WebM, do 40 MB)" onClick={() => videoRef.current && videoRef.current.click()}><VideoIcon fontSize="small" /></ToolBtn>
+      <input ref={videoRef} type="file" hidden accept="video/mp4,video/webm" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz wideo z dysku" />
+      <ToolBtn title="Film z YouTube" onClick={insertYoutube}><YouTubeIcon fontSize="small" /></ToolBtn>
+      {uploading > 0 && <Typography sx={{ ml: 1, fontSize: '0.85rem', color: 'var(--gold)' }} role="status">Wgrywanie pliku…</Typography>}
       {!isMobile && (
         <Box component="button" type="button" className="wiki-textbtn" onClick={() => setShowPreview((v) => !v)} sx={{ ml: 'auto', fontSize: '0.85rem' }}>
           {showPreview ? 'Ukryj podgląd' : 'Pokaż podgląd'}
@@ -573,7 +591,7 @@ const Editor = ({ isNew: isNewRoute }) => {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        placeholder={'Pisz w markdownie. **pogrubienie**, *kursywa*, ## Nagłówek, - lista, [[Inna strona]].\nObraz: wklej ze schowka albo przeciągnij plik.'}
+        placeholder={'Pisz w markdownie. **pogrubienie**, *kursywa*, ## Nagłówek, - lista, [[Inna strona]].\nObraz lub wideo: wklej ze schowka albo przeciągnij plik. YouTube: przycisk na pasku.'}
         aria-label="Treść strony (markdown)"
         spellCheck
       />

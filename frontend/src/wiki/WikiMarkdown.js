@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { fold, pagePath, slugify } from './wikiApi';
+import { fold, isVideoUrl, pagePath, slugify, youtubeId } from './wikiApi';
 import { useWikiData } from './wikiData';
 
 const WIKILINK_RE = /\[\[([^[\]\n]+?)\]\]/g;
@@ -127,7 +127,30 @@ const WikiMarkdown = ({ content, inline = false }) => {
           </a>
         );
       },
-      img: ({ node, src, alt, title }) => <img src={src} alt={alt || ''} title={title} loading="lazy" />,
+      img: ({ node, src, alt, title }) => {
+        // Wideo: ![opis](/api/wiki/media/....mp4) albo ![opis](link do YouTube)
+        if (isVideoUrl(src)) {
+          return (
+            <video className="wiki-video" src={src} controls preload="metadata" playsInline aria-label={alt || 'Wideo'} />
+          );
+        }
+        const yt = youtubeId(src);
+        if (yt) {
+          return (
+            <span className="wiki-video-embed">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${yt}`}
+                title={alt || 'Film z YouTube'}
+                loading="lazy"
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </span>
+          );
+        }
+        return <img src={src} alt={alt || ''} title={title} loading="lazy" />;
+      },
       table: ({ node, children }) => (
         <div className="wiki-table-wrap">
           <table>{children}</table>
