@@ -178,6 +178,7 @@ const Editor = ({ isNew: isNewRoute }) => {
   const taRef = useRef(null);
   const fileRef = useRef(null);
   const videoRef = useRef(null);
+  const [uploadMsg, setUploadMsg] = useState('');
   const deferredContent = useDeferredValue(content);
   const deferredInfobox = useDeferredValue(infobox);
 
@@ -418,13 +419,14 @@ const Editor = ({ isNew: isNewRoute }) => {
     setUploading((n) => n + imgs.length);
     for (const f of imgs) {
       try {
-        const url = f.type.startsWith('video/') ? await uploadVideo(f) : await uploadImage(f);
+        const url = f.type.startsWith('video/') ? await uploadVideo(f, setUploadMsg) : await uploadImage(f);
         const alt = (f.name || 'plik').replace(/\.[a-z0-9]+$/i, '').replace(/[[\]]/g, '');
         insertBlock(`![${alt}](${url})`);
       } catch (e) {
         setError(`${f.name || 'Obraz'}: ${e.message}`);
       } finally {
         setUploading((n) => n - 1);
+        setUploadMsg('');
       }
     }
   };
@@ -555,10 +557,10 @@ const Editor = ({ isNew: isNewRoute }) => {
       <ToolBtn title="Linia pozioma" onClick={() => insertBlock('---')}><RuleIcon fontSize="small" /></ToolBtn>
       <ToolBtn title="Obraz z dysku" onClick={() => fileRef.current && fileRef.current.click()}><ImageIcon fontSize="small" /></ToolBtn>
       <input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz obraz z dysku" />
-      <ToolBtn title="Wideo z dysku (MP4/WebM, do 40 MB)" onClick={() => videoRef.current && videoRef.current.click()}><VideoIcon fontSize="small" /></ToolBtn>
-      <input ref={videoRef} type="file" hidden accept="video/mp4,video/webm" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz wideo z dysku" />
+      <ToolBtn title="Wideo z dysku (MP4/MOV/WebM, do 100 MB – duże zostanie skompresowane)" onClick={() => videoRef.current && videoRef.current.click()}><VideoIcon fontSize="small" /></ToolBtn>
+      <input ref={videoRef} type="file" hidden accept="video/mp4,video/webm,video/quicktime" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz wideo z dysku" />
       <ToolBtn title="Film z YouTube" onClick={insertYoutube}><YouTubeIcon fontSize="small" /></ToolBtn>
-      {uploading > 0 && <Typography sx={{ ml: 1, fontSize: '0.85rem', color: 'var(--gold)' }} role="status">Wgrywanie pliku…</Typography>}
+      {uploading > 0 && <Typography sx={{ ml: 1, fontSize: '0.85rem', color: 'var(--gold)' }} role="status">{uploadMsg || 'Wgrywanie pliku…'}</Typography>}
       {!isMobile && (
         <Box component="button" type="button" className="wiki-textbtn" onClick={() => setShowPreview((v) => !v)} sx={{ ml: 'auto', fontSize: '0.85rem' }}>
           {showPreview ? 'Ukryj podgląd' : 'Pokaż podgląd'}

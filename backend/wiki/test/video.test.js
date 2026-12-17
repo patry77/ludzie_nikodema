@@ -79,8 +79,50 @@ const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(
     r = await call('GET', mp4Url, { user: null });
     assert.strictEqual(r.status, 401);
   });
+  await t('duzy film jest kompresowany w tle (ffmpeg)', async () => {
+    const { spawnSync } = require('child_process');
+    const src = path.join(dir, 'in.mp4');
+    const g = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=30:duration=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
+      '-c:v', 'libx264', '-b:v', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', src], { stdio: 'ignore' });
+    assert.strictEqual(g.status, 0, 'ffmpeg nie wygenerowal pliku testowego');
+    const big = fs.readFileSync(src);
+    assert.ok(big.length > 3 * 1024 * 1024, `plik testowy za maly: ${big.length}`);
+    let r = await call('POST', '/api/wiki/media/video', { user: 'enc', raw: big });
+    assert.strictEqual(r.status, 202, JSON.stringify(r.data));
+    const id = r.data.jobId;
+    // drugie wideo tego samego uzytkownika w trakcie przetwarzania -> 429
+    r = await call('POST', '/api/wiki/media/video', { user: 'enc', raw: big });
+    assert.strictEqual(r.status, 429);
+    // cudze zadanie niewidoczne
+    r = await call('GET', `/api/wiki/media/video/jobs/${id}`, { user: 'obcy' });
+    assert.strictEqual(r.status, 404);
+    let st;
+    for (let i = 0; i < 60; i++) {
+      st = (await call('GET', `/api/wiki/media/video/jobs/${id}`, { user: 'enc' })).data;
+      if (st.state !== 'processing') break;
+      await new Promise((x) => setTimeout(x, 500));
+    }
+    assert.strictEqual(st.state, 'ready', JSON.stringify(st));
+    r = await call('GET', st.url, { user: 'enc' });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('content-type'), 'video/mp4');
+    assert.ok(r.data.length < big.length, `po kompresji ${r.data.length} >= ${big.length}`);
+    // plik wygladajacy na mp4, ale nie do przekodowania -> zadanie konczy sie bledem
+    const junk = Buffer.concat([MP4, Buffer.alloc(4 * 1024 * 1024, 9)]);
+    r = await call('POST', '/api/wiki/media/video', { user: 'junk', raw: junk });
+    assert.strictEqual(r.status, 202);
+    for (let i = 0; i < 60; i++) {
+      st = (await call('GET', `/api/wiki/media/video/jobs/${r.data.jobId}`, { user: 'junk' })).data;
+      if (st.state !== 'processing') break;
+      await new Promise((x) => setTimeout(x, 500));
+    }
+    assert.strictEqual(st.state, 'failed');
+    assert.ok(st.error);
+    r = await call('GET', '/api/wiki/media/video/jobs/nie-ma', { user: 'junk' });
+    assert.strictEqual(r.status, 404);
+  });
   await t('za duze wideo -> 413, limit zapytan -> 429', async () => {
-    const big = Buffer.concat([MP4, Buffer.alloc(40 * 1024 * 1024)]);
+    const big = Buffer.concat([MP4, Buffer.alloc(101 * 1024 * 1024)]);
     let r = await call('POST', '/api/wiki/media/video', { user: 'big', raw: big });
     assert.strictEqual(r.status, 413);
     for (let i = 0; i < 6; i++) await call('POST', '/api/wiki/media/video', { user: 'lim', raw: MP4 });

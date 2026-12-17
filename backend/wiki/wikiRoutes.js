@@ -2,18 +2,26 @@
 // Trasy wiki pod /api/wiki (strony, historia, wyszukiwanie, media - obrazy jako BLOB w bazie wiki). Kazda trasa wymaga zalogowania (requireUser z auth.js).
 // Ochrone CSRF i naglowki no-store/nosniff zapewnia middleware z auth.js zamontowany wczesniej na /api/wiki.
 
+const path = require('path');
 const express = require('express');
+const { createVideoJobs } = require('./videoJobs');
 const { createStore, WikiError, MEDIA_NAME_RE: MEDIA_RE, MEDIA_MIME: MIME } = require('./store');
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MEDIA_MAX = 10 * 1024 * 1024;
-const VIDEO_MAX = 40 * 1024 * 1024;
+const VIDEO_MAX = 40 * 1024 * 1024; // wynik / limit bez ffmpeg
+const VIDEO_IN_MAX = 100 * 1024 * 1024; // wejscie przy kompresji (nginx: client_max_body_size 100M)
+const VIDEO_DIRECT_MAX = 3 * 1024 * 1024; // male MP4 zapisujemy bez przekodowania
 
 // Wideo rozpoznajemy po zawartosci: MP4 (box ftyp ze znana marka) albo WebM/Matroska (EBML)
 const MP4_BRAND_RE = /^(isom|iso\d|mp4\d|avc1|M4V |dash|mmp4|msnv|f4v )/;
-function sniffVideo(buf) {
+// allowMov: filmy z telefonow (QuickTime) - tylko gdy zostana przekodowane
+function sniffVideo(buf, allowMov = false) {
   if (!Buffer.isBuffer(buf) || buf.length < 16) return null;
-  if (buf.toString('latin1', 4, 8) === 'ftyp' && MP4_BRAND_RE.test(buf.toString('latin1', 8, 12))) return 'mp4';
+  if (buf.toString('latin1', 4, 8) === 'ftyp') {
+    const brand = buf.toString('latin1', 8, 12);
+    if (MP4_BRAND_RE.test(brand) || (allowMov && brand === 'qt  ')) return brand === 'qt  ' ? 'mov' : 'mp4';
+  }
   if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3 && buf.subarray(0, 64).includes(Buffer.from('webm'))) return 'webm';
   return null;
 }
@@ -78,7 +86,12 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
   const router = express.Router();
   const json = express.json({ limit: '3mb' });
   const raw = express.raw({ type: () => true, limit: MEDIA_MAX });
-  const rawVideo = express.raw({ type: () => true, limit: VIDEO_MAX });
+  const videoJobs = createVideoJobs({
+    tmpDir: options.videoTmpDir || path.join(dataDir, 'wiki-video-tmp'),
+    outMax: VIDEO_MAX,
+    save: async (buf, userId) => `/api/wiki/media/${await store.addMedia('mp4', buf, { id: userId })}`,
+  });
+  const rawVideo = express.raw({ type: () => true, limit: videoJobs.available ? VIDEO_IN_MAX : VIDEO_MAX });
   const videoLimit = makeLimiter(options.videoLimit || 6);
 
   // przygotowanie danych (seed strony start) od razu przy starcie; bledy zglosza sie przy pierwszym zadaniu
@@ -208,10 +221,23 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
     if (!Buffer.isBuffer(req.body) || !req.body.length) {
       throw new WikiError(400, 'invalid', 'Wyślij plik wideo (MP4 lub WebM)');
     }
-    const ext = sniffVideo(req.body);
-    if (!ext) throw new WikiError(415, 'bad-type', 'Nieobsługiwany format. Dozwolone: MP4 (H.264) lub WebM');
+    const ext = sniffVideo(req.body, videoJobs.available);
+    if (!ext) throw new WikiError(415, 'bad-type', 'Nieobsługiwany format. Dozwolone: MP4 (H.264), MOV lub WebM');
+    // duze i nietypowe filmy kompresujemy w tle (ffmpeg); odpowiedz 202 + numer zadania do odpytywania
+    if (videoJobs.available && (ext === 'mov' || req.body.length > VIDEO_DIRECT_MAX)) {
+      const id = videoJobs.start(String(req.wikiUser.id), req.body);
+      if (!id) throw new WikiError(429, 'busy', 'Poprzednie wideo jest jeszcze przetwarzane. Poczekaj chwilę i spróbuj ponownie.');
+      return res.status(202).json({ jobId: id });
+    }
+    if (req.body.length > VIDEO_MAX) throw new WikiError(413, 'too-large', 'Wideo jest za duże (maks. 40 MB)');
     const name = await store.addMedia(ext, req.body, req.wikiUser);
     res.status(201).json({ url: `/api/wiki/media/${name}` });
+  }));
+
+  router.get('/media/video/jobs/:id', requireUser, wrap(async (req, res) => {
+    const st = /^[0-9a-f-]{36}$/.test(req.params.id) ? videoJobs.get(req.params.id, String(req.wikiUser.id)) : null;
+    if (!st) throw new WikiError(404, 'missing', 'Nie ma takiego zadania (mogło wygasnąć)');
+    res.json(st);
   }));
 
   router.get('/media/:file', requireUser, wrap(async (req, res) => {

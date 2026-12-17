@@ -122,14 +122,24 @@ export function youtubeId(url) {
 
 export const isVideoUrl = (src) => /^\/api\/wiki\/media\/[a-f0-9-]{36}\.(mp4|webm)$/.test(src || '');
 
-// Wgrywanie wideo z dysku (MP4/WebM, maks. 40 MB)
-export async function uploadVideo(file) {
-  if (!file || !/^video\/(mp4|webm)$/.test(file.type)) {
-    throw new ApiError('Można wgrać tylko wideo MP4 lub WebM.', 400);
+// Wgrywanie wideo z dysku (MP4/MOV/WebM, do 100 MB). Duze filmy serwer kompresuje w tle (202 + jobId) - odpytujemy do skutku.
+export async function uploadVideo(file, onStatus) {
+  if (!file || !/^video\/(mp4|webm|quicktime)$/.test(file.type)) {
+    throw new ApiError('Można wgrać tylko wideo MP4, MOV lub WebM.', 400);
   }
-  if (file.size > 40 * 1024 * 1024) throw new ApiError('Wideo jest za duże (maks. 40 MB).', 413);
+  if (file.size > 100 * 1024 * 1024) throw new ApiError('Wideo jest za duże (maks. 100 MB).', 413);
   const data = await api('/media/video', { method: 'POST', raw: file });
-  return data.url;
+  if (data.url) return data.url;
+  if (!data.jobId) throw new ApiError('Nieoczekiwana odpowiedź serwera.', 500);
+  if (onStatus) onStatus('Kompresowanie wideo…');
+  const deadline = Date.now() + 12 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const st = await api(`/media/video/jobs/${data.jobId}`);
+    if (st.state === 'ready') return st.url;
+    if (st.state === 'failed') throw new ApiError(st.error || 'Nie udało się przetworzyć wideo.', 422);
+  }
+  throw new ApiError('Przetwarzanie wideo trwa zbyt długo. Spróbuj krótszego pliku.', 504);
 }
 
 // Wgrywanie obrazu: surowe bajty w ciele zadania
