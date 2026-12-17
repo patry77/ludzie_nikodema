@@ -26,6 +26,17 @@ function sniffVideo(buf, allowMov = false) {
   return null;
 }
 
+// Zalaczniki (dokumenty): rozszerzenie z listy + zgodnosc z zawartoscia. Zawsze pobierane (attachment), nigdy wyswietlane na stronie.
+const FILE_MAX = 20 * 1024 * 1024;
+const ATTACH_EXT = ['pdf', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'txt', 'zip'];
+function attachmentOk(ext, buf) {
+  if (!Buffer.isBuffer(buf) || !buf.length || !ATTACH_EXT.includes(ext)) return false;
+  if (ext === 'pdf') return buf.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+  if (ext === 'txt') return !buf.subarray(0, 8192).includes(0);
+  return buf.length > 22 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04; // ZIP (docx/xlsx/pptx/odt/ods/zip)
+}
+const IMAGE_VIDEO_EXT = /\.(jpg|png|webp|gif|mp4|webm)$/;
+
 // Rozpoznanie typu obrazu po zawartosci (nie ufamy Content-Type ani nazwie). SVG celowo nieobslugiwane.
 function sniffImage(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
@@ -91,6 +102,7 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
     outMax: VIDEO_MAX,
     save: async (buf, userId) => `/api/wiki/media/${await store.addMedia('mp4', buf, { id: userId })}`,
   });
+  const rawFile = express.raw({ type: () => true, limit: FILE_MAX });
   const rawVideo = express.raw({ type: () => true, limit: videoJobs.available ? VIDEO_IN_MAX : VIDEO_MAX });
   const videoLimit = makeLimiter(options.videoLimit || 6);
 
@@ -234,6 +246,16 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
     res.status(201).json({ url: `/api/wiki/media/${name}` });
   }));
 
+  // Zalacznik plikowy (np. PDF): ?ext=pdf, surowe bajty w ciele
+  router.post('/media/file', requireUser, uploads, parse(rawFile), wrap(async (req, res) => {
+    const ext = typeof req.query.ext === 'string' ? req.query.ext.toLowerCase() : '';
+    if (!ATTACH_EXT.includes(ext)) throw new WikiError(415, 'bad-type', `Nieobsługiwany format. Dozwolone: ${ATTACH_EXT.join(', ')}`);
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw new WikiError(400, 'invalid', 'Wyślij plik');
+    if (!attachmentOk(ext, req.body)) throw new WikiError(415, 'bad-type', 'Zawartość pliku nie pasuje do jego typu');
+    const name = await store.addMedia(ext, req.body, req.wikiUser);
+    res.status(201).json({ url: `/api/wiki/media/${name}`, size: req.body.length });
+  }));
+
   router.get('/media/video/jobs/:id', requireUser, wrap(async (req, res) => {
     const st = /^[0-9a-f-]{36}$/.test(req.params.id) ? videoJobs.get(req.params.id, String(req.wikiUser.id)) : null;
     if (!st) throw new WikiError(404, 'missing', 'Nie ma takiego zadania (mogło wygasnąć)');
@@ -251,7 +273,7 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=86400',
       'Content-Security-Policy': "default-src 'none'; sandbox",
-      'Content-Disposition': 'inline',
+      'Content-Disposition': IMAGE_VIDEO_EXT.test(m[0]) ? 'inline' : `attachment; filename="zalacznik.${m[1]}"`,
       'Accept-Ranges': 'bytes',
     };
     // Zakresy bajtow (Range) - potrzebne do przewijania wideo
@@ -284,3 +306,4 @@ module.exports = function registerWikiRoutes({ app, requireUser, dataDir, option
 
 module.exports.sniffImage = sniffImage;
 module.exports.sniffVideo = sniffVideo;
+module.exports.attachmentOk = attachmentOk;

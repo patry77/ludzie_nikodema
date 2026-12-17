@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { fold, isVideoUrl, pagePath, slugify, youtubeId } from './wikiApi';
+import { fold, isAttachmentUrl, isVideoUrl, pagePath, slugify, youtubeId } from './wikiApi';
 import { useWikiData } from './wikiData';
 
 const WIKILINK_RE = /\[\[([^[\]\n]+?)\]\]/g;
@@ -120,6 +120,7 @@ const WikiMarkdown = ({ content, inline = false }) => {
             </Link>
           );
         }
+        if (isAttachmentUrl(href)) return <a href={href} download className="wiki-attachment">{children}</a>;
         if (href && href.startsWith('#')) return <a href={href}>{children}</a>;
         return (
           <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="wiki-external">

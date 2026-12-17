@@ -122,6 +122,19 @@ export function youtubeId(url) {
 
 export const isVideoUrl = (src) => /^\/api\/wiki\/media\/[a-f0-9-]{36}\.(mp4|webm)$/.test(src || '');
 
+export const ATTACH_EXTS = ['pdf', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'txt', 'zip'];
+export const fileExt = (name) => ((/\.([A-Za-z0-9]+)$/.exec(name || '') || [])[1] || '').toLowerCase();
+export const isAttachmentUrl = (href) => /^\/api\/wiki\/media\/[a-f0-9-]{36}\.(pdf|docx|xlsx|pptx|odt|ods|txt|zip)$/.test(href || '');
+
+// Zalacznik plikowy (PDF, dokumenty Office/ODF, TXT, ZIP; maks. 20 MB)
+export async function uploadAttachment(file) {
+  const ext = fileExt(file && file.name);
+  if (!ATTACH_EXTS.includes(ext)) throw new ApiError(`Dozwolone załączniki: ${ATTACH_EXTS.join(', ')}.`, 400);
+  if (file.size > 20 * 1024 * 1024) throw new ApiError('Plik jest za duży (maks. 20 MB).', 413);
+  const data = await api(`/media/file?ext=${ext}`, { method: 'POST', raw: file });
+  return data.url;
+}
+
 // Wgrywanie wideo z dysku (MP4/MOV/WebM, do 100 MB). Duze filmy serwer kompresuje w tle (202 + jobId) - odpytujemy do skutku.
 export async function uploadVideo(file, onStatus) {
   if (!file || !/^video\/(mp4|webm|quicktime)$/.test(file.type)) {

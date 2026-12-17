@@ -121,6 +121,33 @@ const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(
     r = await call('GET', '/api/wiki/media/video/jobs/nie-ma', { user: 'junk' });
     assert.strictEqual(r.status, 404);
   });
+  await t('zalaczniki: pdf/docx/txt, walidacja zawartosci, pobieranie jako attachment', async () => {
+    const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF');
+    const ZIP = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(60, 1)]);
+    let r = await call('POST', '/api/wiki/media/file?ext=pdf', { user: 'att', raw: PDF });
+    assert.strictEqual(r.status, 201);
+    assert.ok(r.data.url.endsWith('.pdf'));
+    const g = await call('GET', r.data.url, { user: 'att' });
+    assert.strictEqual(g.status, 200);
+    assert.strictEqual(g.headers.get('content-type'), 'application/pdf');
+    assert.ok(/^attachment/.test(g.headers.get('content-disposition')));
+    assert.strictEqual(g.headers.get('x-content-type-options'), 'nosniff');
+    r = await call('POST', '/api/wiki/media/file?ext=docx', { user: 'att', raw: ZIP });
+    assert.strictEqual(r.status, 201);
+    r = await call('POST', '/api/wiki/media/file?ext=txt', { user: 'att', raw: Buffer.from('zwykly tekst zazolc') });
+    assert.strictEqual(r.status, 201);
+    // niezgodna zawartosc / niedozwolone rozszerzenia / brak sesji
+    for (const [ext, buf] of [['pdf', ZIP], ['docx', PDF], ['txt', Buffer.alloc(30)], ['html', Buffer.from('<script>1</script>')], ['svg', Buffer.from('<svg/>')], ['exe', Buffer.from('MZ')], ['', PDF]]) {
+      r = await call('POST', `/api/wiki/media/file?ext=${ext}`, { user: 'att', raw: buf });
+      assert.strictEqual(r.status, 415, ext);
+    }
+    r = await call('POST', '/api/wiki/media/file', { user: 'att', raw: PDF });
+    assert.strictEqual(r.status, 415);
+    r = await call('POST', '/api/wiki/media/file?ext=pdf', { user: null, raw: PDF });
+    assert.strictEqual(r.status, 401);
+    r = await call('POST', '/api/wiki/media/file?ext=pdf', { user: 'att', raw: Buffer.concat([PDF, Buffer.alloc(21 * 1024 * 1024)]) });
+    assert.strictEqual(r.status, 413);
+  });
   await t('za duze wideo -> 413, limit zapytan -> 429', async () => {
     const big = Buffer.concat([MP4, Buffer.alloc(101 * 1024 * 1024)]);
     let r = await call('POST', '/api/wiki/media/video', { user: 'big', raw: big });

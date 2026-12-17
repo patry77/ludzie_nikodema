@@ -33,8 +33,9 @@ import {
   TableChart as TableIcon,
   VideoLibrary as VideoIcon,
   YouTube as YouTubeIcon,
+  AttachFile as AttachIcon,
 } from '@mui/icons-material';
-import { api, fmtDate, pagePath, slugify, uploadImage, uploadVideo, userName, youtubeId } from './wikiApi';
+import { api, fmtDate, pagePath, slugify, ATTACH_EXTS, fileExt, uploadAttachment, uploadImage, uploadVideo, userName, youtubeId } from './wikiApi';
 import { useWikiAuth } from './WikiAuth';
 import { useWikiData } from './wikiData';
 import WikiMarkdown from './WikiMarkdown';
@@ -178,6 +179,7 @@ const Editor = ({ isNew: isNewRoute }) => {
   const taRef = useRef(null);
   const fileRef = useRef(null);
   const videoRef = useRef(null);
+  const attachRef = useRef(null);
   const [uploadMsg, setUploadMsg] = useState('');
   const deferredContent = useDeferredValue(content);
   const deferredInfobox = useDeferredValue(infobox);
@@ -413,13 +415,22 @@ const Editor = ({ isNew: isNewRoute }) => {
   };
 
   const uploadFiles = async (files) => {
-    const imgs = Array.from(files || []).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+    const imgs = Array.from(files || []).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/') || ATTACH_EXTS.includes(fileExt(f.name)));
     if (!imgs.length) return;
     setError('');
     setUploading((n) => n + imgs.length);
     for (const f of imgs) {
       try {
-        const url = f.type.startsWith('video/') ? await uploadVideo(f, setUploadMsg) : await uploadImage(f);
+        const isImg = f.type.startsWith('image/');
+        const isVid = f.type.startsWith('video/');
+        if (!isImg && !isVid) {
+          const url = await uploadAttachment(f);
+          const label = (f.name || 'plik').replace(/[[\]()]/g, '');
+          const kb = f.size >= 1024 * 1024 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`;
+          insertBlock(`[📎 ${label} (${kb})](${url})`);
+          continue;
+        }
+        const url = isVid ? await uploadVideo(f, setUploadMsg) : await uploadImage(f);
         const alt = (f.name || 'plik').replace(/\.[a-z0-9]+$/i, '').replace(/[[\]]/g, '');
         insertBlock(`![${alt}](${url})`);
       } catch (e) {
@@ -559,6 +570,8 @@ const Editor = ({ isNew: isNewRoute }) => {
       <input ref={fileRef} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz obraz z dysku" />
       <ToolBtn title="Wideo z dysku (MP4/MOV/WebM, do 100 MB – duże zostanie skompresowane)" onClick={() => videoRef.current && videoRef.current.click()}><VideoIcon fontSize="small" /></ToolBtn>
       <input ref={videoRef} type="file" hidden accept="video/mp4,video/webm,video/quicktime" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz wideo z dysku" />
+      <ToolBtn title="Załącznik (PDF, DOCX, XLSX, PPTX, ODT, ODS, TXT, ZIP; do 20 MB)" onClick={() => attachRef.current && attachRef.current.click()}><AttachIcon fontSize="small" /></ToolBtn>
+      <input ref={attachRef} type="file" hidden multiple accept={ATTACH_EXTS.map((x) => `.${x}`).join(',')} onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} aria-label="Wybierz załącznik z dysku" />
       <ToolBtn title="Film z YouTube" onClick={insertYoutube}><YouTubeIcon fontSize="small" /></ToolBtn>
       {uploading > 0 && <Typography sx={{ ml: 1, fontSize: '0.85rem', color: 'var(--gold)' }} role="status">{uploadMsg || 'Wgrywanie pliku…'}</Typography>}
       {!isMobile && (
