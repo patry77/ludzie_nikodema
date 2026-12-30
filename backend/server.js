@@ -146,7 +146,8 @@ const DEFAULT_SETTINGS = {
   theme: 'swiateczny',
   showCountdown: true,
   countdownDate: '',   // ISO date; empty = theme default
-  countdownLabel: ''   // empty = theme default
+  countdownLabel: '',  // empty = theme default
+  siteTitle: ''        // browser tab title; empty = theme default
 };
 
 async function readSettings() {
@@ -209,7 +210,7 @@ app.put('/api/settings', async (req, res) => {
       return res.status(401).json({ error: 'Brak uprawnień. Zaloguj się ponownie do panelu.' });
     }
     const current = await readSettings();
-    const { theme, showCountdown, countdownDate, countdownLabel } = req.body || {};
+    const { theme, showCountdown, countdownDate, countdownLabel, siteTitle } = req.body || {};
     const next = { ...current };
 
     if (theme !== undefined) {
@@ -232,6 +233,13 @@ app.put('/api/settings', async (req, res) => {
         return res.status(400).json({ error: 'Opis odliczania może mieć maks. 80 znaków' });
       }
       next.countdownLabel = countdownLabel.trim();
+    }
+
+    if (siteTitle !== undefined) {
+      if (typeof siteTitle !== 'string' || siteTitle.length > 60) {
+        return res.status(400).json({ error: 'Tytuł strony może mieć maks. 60 znaków' });
+      }
+      next.siteTitle = siteTitle.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
     }
 
     await fs.mkdir(path.dirname(SETTINGS_FILE), { recursive: true });

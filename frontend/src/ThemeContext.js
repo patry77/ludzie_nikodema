@@ -50,6 +50,27 @@ const applyCssVars = (preset) => {
   root.setAttribute('data-theme', preset.id);
 };
 
+// Favicon i kolor paska przegladarki zgodne z motywem: swiateczny = choinka z pliku, pozostale = emoji motywu w kolorach motywu
+const faviconFor = (preset) => {
+  if (preset.id === 'swiateczny') return '/favicon.svg';
+  const c = preset.colors;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="b" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="${c.primary}"/><stop offset="100%" stop-color="${c.night}"/></radialGradient></defs><circle cx="32" cy="32" r="30" fill="url(#b)" stroke="${c.gold}" stroke-width="2.5"/><text x="32" y="33" font-size="34" text-anchor="middle" dominant-baseline="central">${preset.emoji}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
+const applyFavicon = (preset) => {
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  link.type = 'image/svg+xml';
+  link.href = faviconFor(preset);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', preset.colors.night);
+};
+
 export const SiteThemeProvider = ({ children }) => {
   const [settings, setSettings] = useState(() => readCache() || DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
@@ -79,6 +100,7 @@ export const SiteThemeProvider = ({ children }) => {
 
   useEffect(() => {
     applyCssVars(preset);
+    applyFavicon(preset);
   }, [preset]);
 
   const muiTheme = useMemo(() => buildMuiTheme(preset.colors), [preset]);

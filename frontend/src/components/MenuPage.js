@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ImageDropZone from './ImageDropZone';
 import {
   Container,
   Typography,
@@ -77,8 +78,8 @@ const MenuPage = () => {
     load();
   }, []);
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
+  const handleImageChange = (e) => loadImage(e.target.files[0]);
+  const loadImage = (file) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       showSnackbar('Zdjęcie jest za duże. Maksymalny rozmiar to 5MB', 'error');
@@ -207,7 +208,7 @@ const MenuPage = () => {
 
             <TextField fullWidth label="Opis (opcjonalne)" multiline rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
 
-            <Box>
+            <ImageDropZone active={openDialog} onFile={loadImage} onError={(t) => showSnackbar(t, 'error')}>
               <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>
                 Zdjęcie (opcjonalne, max 5MB)
               </Typography>
@@ -239,7 +240,7 @@ const MenuPage = () => {
                   </Button>
                 </Box>
               )}
-            </Box>
+            </ImageDropZone>
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>

@@ -157,6 +157,7 @@ export const DEFAULT_SETTINGS = {
   showCountdown: true,
   countdownDate: '',
   countdownLabel: '',
+  siteTitle: '', // tytul karty przegladarki ustawiony w panelu; puste = domyslny tytul motywu
 };
 
 export const getTheme = (id) => THEMES[id] || THEMES[DEFAULT_THEME_ID];

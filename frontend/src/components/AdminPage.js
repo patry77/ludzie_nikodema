@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ImageDropZone from './ImageDropZone';
 import { useNavigate } from 'react-router-dom';
 import ThemeSettingsCard from './ThemeSettingsCard';
 import QuizAdminTab from './QuizAdminTab';
@@ -852,8 +853,8 @@ const AdminPage = () => {
     setNewImagePreview(null);
     setNewImagePosition('center');
   };
-  const handleNewImageChange = (e) => {
-    const file = e.target.files[0];
+  const handleNewImageChange = (e) => applyNewImage(e.target.files[0]);
+  const applyNewImage = (file) => {
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
         showSnackbar('Zdjęcie jest za duże. Maksymalny rozmiar to 5MB', 'error');
@@ -985,8 +986,8 @@ const AdminPage = () => {
   };
 
 
-  const handleEditImageChange = (e) => {
-    const file = e.target.files[0];
+  const handleEditImageChange = (e) => applyEditImage(e.target.files[0]);
+  const applyEditImage = (file) => {
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
         showSnackbar('Zdjęcie jest za duże. Maksymalny rozmiar to 5MB', 'error');
@@ -1629,10 +1630,10 @@ const AdminPage = () => {
       {[
         { key: 'add', open: showAddMenuDialog, title: '➕ Dodaj pozycję menu', onClose: handleCloseAddMenuDialog, onSave: addMenuItem, saveLabel: 'Dodaj',
           v: { dish: newDishName, by: newMadeBy, desc: newDescription, cat: newCategory, img: newImagePreview, pos: newImagePosition },
-          set: { dish: setNewDishName, by: setNewMadeBy, desc: setNewDescription, cat: setNewCategory, pos: setNewImagePosition, file: handleNewImageChange, clearImg: () => { setNewImage(null); setNewImagePreview(null); } } },
+          set: { dish: setNewDishName, by: setNewMadeBy, desc: setNewDescription, cat: setNewCategory, pos: setNewImagePosition, file: handleNewImageChange, drop: applyNewImage, clearImg: () => { setNewImage(null); setNewImagePreview(null); } } },
         { key: 'edit', open: !!editingMenuItem, title: '✏️ Edytuj pozycję menu', onClose: handleCloseEditDialog, onSave: updateMenuItem, saveLabel: 'Zapisz zmiany',
           v: { dish: editDishName, by: editMadeBy, desc: editDescription, cat: editCategory, img: editImagePreview, pos: editImagePosition },
-          set: { dish: setEditDishName, by: setEditMadeBy, desc: setEditDescription, cat: setEditCategory, pos: setEditImagePosition, file: handleEditImageChange, clearImg: () => { setEditImage(null); setEditImagePreview(null); } } },
+          set: { dish: setEditDishName, by: setEditMadeBy, desc: setEditDescription, cat: setEditCategory, pos: setEditImagePosition, file: handleEditImageChange, drop: applyEditImage, clearImg: () => { setEditImage(null); setEditImagePreview(null); } } },
       ].map((d) => (
         <Dialog key={d.key} open={d.open} onClose={() => !loading && d.onClose()} maxWidth="sm" fullWidth>
           <DialogTitle sx={{ background: 'linear-gradient(120deg, var(--primary-dark), var(--primary))', color: '#fff6e5', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
@@ -1651,7 +1652,7 @@ const AdminPage = () => {
                 <MenuItem value="alkohole">🍷 Alkohole</MenuItem>
               </Select>
             </FormControl>
-            <Box>
+            <ImageDropZone active={d.open} onFile={d.set.drop} onError={(t) => showSnackbar(t, 'error')}>
               <Button variant="outlined" component="label">
                 {d.v.img ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}
                 <input type="file" accept="image/*" hidden onChange={d.set.file} />
@@ -1662,7 +1663,7 @@ const AdminPage = () => {
                   <img src={d.v.img} alt="Podgląd" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 8, objectFit: 'cover', objectPosition: d.v.pos }} />
                 </Box>
               )}
-            </Box>
+            </ImageDropZone>
             {d.v.img && (
               <FormControl fullWidth>
                 <InputLabel id={`menu-pos-${d.key}`}>Kadrowanie zdjęcia</InputLabel>

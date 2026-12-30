@@ -22,6 +22,7 @@ const ThemeSettingsCard = () => {
   const [showCountdown, setShowCountdown] = useState(settings.showCountdown !== false);
   const [date, setDate] = useState(isoToLocalInput(settings.countdownDate));
   const [label, setLabel] = useState(settings.countdownLabel || '');
+  const [siteTitle, setSiteTitle] = useState(settings.siteTitle || '');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null); // { severity, text }
 
@@ -31,6 +32,7 @@ const ThemeSettingsCard = () => {
     setShowCountdown(settings.showCountdown !== false);
     setDate(isoToLocalInput(settings.countdownDate));
     setLabel(settings.countdownLabel || '');
+    setSiteTitle(settings.siteTitle || '');
   }, [settings]);
 
   const preset = THEMES[theme];
@@ -50,6 +52,7 @@ const ThemeSettingsCard = () => {
           showCountdown,
           countdownDate: date ? new Date(date).toISOString() : '',
           countdownLabel: label,
+          siteTitle,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -127,6 +130,20 @@ const ThemeSettingsCard = () => {
             );
           })}
         </Box>
+
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+          🏷️ Tytuł strony
+        </Typography>
+        <TextField
+          fullWidth
+          label="Tytuł w karcie przeglądarki"
+          value={siteTitle}
+          onChange={(e) => setSiteTitle(e.target.value)}
+          inputProps={{ maxLength: 60 }}
+          placeholder={preset.menuPageTitle}
+          helperText="Widoczny na stronie głównej i jako tytuł domyślny. Puste = domyślny tytuł motywu."
+          sx={{ mb: 3 }}
+        />
 
         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
           ⏳ Odliczanie

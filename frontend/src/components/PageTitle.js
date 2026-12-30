@@ -4,14 +4,15 @@ import { useSiteTheme } from '../ThemeContext';
 
 const PageTitle = () => {
   const location = useLocation();
-  const { preset } = useSiteTheme();
+  const { preset, settings } = useSiteTheme();
+  const customTitle = (settings && settings.siteTitle) || '';
 
   useEffect(() => {
     const p = location.pathname;
-    let title = preset.siteTitle;
+    let title = customTitle || preset.siteTitle;
 
     if (p === '/') {
-      title = preset.menuPageTitle;
+      title = customTitle || preset.menuPageTitle;
     } else if (p.startsWith('/person/')) {
       title = `Twoje losowanie - ${preset.adminEyebrow} ${preset.emoji}`;
     } else if (p === '/mikolajki') {
@@ -42,7 +43,7 @@ const PageTitle = () => {
     }
 
     document.title = title;
-  }, [location.pathname, preset]);
+  }, [location.pathname, preset, customTitle]);
 
   return null;
 };
