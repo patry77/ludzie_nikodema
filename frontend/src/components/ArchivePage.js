@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { Container, Typography, Box, Grid, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 import { THEMES } from '../themes';
 import {
-  categoryLabels,
+  categoryLabel,
+  itemCategoryId,
+  useMenuCategories,
   groupItemsByCategory,
   CategoryFilter,
   DishCard,
@@ -31,6 +33,8 @@ const ArchivePage = () => {
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [error, setError] = useState('');
   const [category, setCategory] = useState('wszystkie');
+  const [currentCategories] = useMenuCategories();
+  const categories = archive && Array.isArray(archive.categories) && archive.categories.length ? archive.categories : currentCategories;
 
   // Lista archiwow
   useEffect(() => {
@@ -80,7 +84,7 @@ const ArchivePage = () => {
   }, [selectedId]);
 
   const items = archive ? archive.items || [] : [];
-  const filtered = category === 'wszystkie' ? items : items.filter((i) => (i.category || 'dania') === category);
+  const filtered = category === 'wszystkie' ? items : items.filter((i) => itemCategoryId(i, categories) === category);
   const archiveTheme = archive && THEMES[archive.theme];
 
   return (
@@ -145,16 +149,16 @@ const ArchivePage = () => {
             </Typography>
           </Box>
 
-          {items.length > 0 && <CategoryFilter value={category} onChange={setCategory} />}
+          {items.length > 0 && <CategoryFilter value={category} onChange={setCategory} categories={categories} />}
 
           {items.length === 0 ? (
             <EmptyMenu text="To archiwum jest puste." />
           ) : (
-            Object.entries(groupItemsByCategory(filtered)).map(([key, list]) =>
+            Object.entries(groupItemsByCategory(filtered, categories)).map(([key, list]) =>
               list.length === 0 ? null : (
                 <Box key={key} component="section" sx={{ mb: 7 }}>
                   <Typography variant="h4" sx={{ color: 'var(--ink)', mb: 1, fontSize: { xs: '1.6rem', md: '2rem' } }}>
-                    {categoryLabels[key] || key}
+                    {categoryLabel(categories, key)}
                   </Typography>
                   <hr className="gold-rule" style={{ marginBottom: 28 }} />
                   <Grid container spacing={3}>

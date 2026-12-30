@@ -16,22 +16,53 @@ export const resolveMenuMessage = (fromServer, preset) => {
   return !msg || KNOWN_DEFAULT_MESSAGES.includes(msg) ? preset.menuMessage : msg;
 };
 
-// Klucze kategorii zostaja bez zmian (zgodnosc z zapisanymi danymi)
-export const categoryLabels = {
-  wszystkie: 'Wszystkie',
-  dania: '🍽️ Dania',
-  przekąski: '🍿 Przekąski',
-  napoje: '🥤 Napoje',
-  alkohole: '🍷 Alkohole',
+// Kategorie menu edytuje administrator (GET /api/menu/categories); to lista awaryjna do czasu wczytania
+export const DEFAULT_CATEGORIES = [
+  { id: 'dania', label: '🍽️ Dania' },
+  { id: 'przekąski', label: '🍿 Przekąski' },
+  { id: 'napoje', label: '🥤 Napoje' },
+  { id: 'alkohole', label: '🍷 Alkohole' },
+];
+
+export const useMenuCategories = () => {
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${process.env.REACT_APP_API_URL || '/api'}/menu/categories`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d && Array.isArray(d.categories) && d.categories.length) setCategories(d.categories);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return [categories, setCategories];
 };
 
-export const groupItemsByCategory = (items) => {
-  const categories = { dania: [], przekąski: [], napoje: [], alkohole: [] };
-  items.forEach((item) => {
-    const cat = item.category || 'dania';
-    (categories[cat] || categories.dania).push(item);
+// Nazwa kategorii po id (nieznana = samo id)
+export const categoryLabel = (categories, id) => {
+  const c = (categories || DEFAULT_CATEGORIES).find((x) => x.id === id);
+  return c ? c.label : id;
+};
+
+// Kategoria pozycji (nieznana = pierwsza z listy)
+export const itemCategoryId = (item, categories = DEFAULT_CATEGORIES) =>
+  categories.some((c) => c.id === item.category) ? item.category : categories[0].id;
+
+// { idKategorii: [pozycje] } w kolejnosci kategorii; pozycje z nieznana kategoria trafiaja do pierwszej
+export const groupItemsByCategory = (items, categories = DEFAULT_CATEGORIES) => {
+  const groups = {};
+  categories.forEach((c) => {
+    groups[c.id] = [];
   });
-  return categories;
+  const first = categories[0].id;
+  items.forEach((item) => {
+    const cat = groups[item.category] ? item.category : first;
+    groups[cat].push(item);
+  });
+  return groups;
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -153,9 +184,9 @@ export const MenuHero = ({ message, children }) => {
   );
 };
 
-export const CategoryFilter = ({ value, onChange }) => (
+export const CategoryFilter = ({ value, onChange, categories = DEFAULT_CATEGORIES }) => (
   <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap', mb: 5 }}>
-    {Object.entries(categoryLabels).map(([key, label]) => {
+    {[{ id: 'wszystkie', label: 'Wszystkie' }, ...categories].map(({ id: key, label }) => {
       const active = value === key;
       return (
         <Box

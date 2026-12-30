@@ -21,7 +21,9 @@ import {
 import { Add as AddIcon } from '@mui/icons-material';
 import {
   resolveMenuMessage,
-  categoryLabels,
+  categoryLabel,
+  itemCategoryId,
+  useMenuCategories,
   groupItemsByCategory,
   MenuHero,
   CategoryFilter,
@@ -42,6 +44,7 @@ const MenuPage = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [selectedCategory, setSelectedCategory] = useState('wszystkie');
+  const [categories] = useMenuCategories();
 
   // Form state
   const [dishName, setDishName] = useState('');
@@ -138,7 +141,7 @@ const MenuPage = () => {
   };
 
   const filtered =
-    selectedCategory === 'wszystkie' ? menuItems : menuItems.filter((i) => (i.category || 'dania') === selectedCategory);
+    selectedCategory === 'wszystkie' ? menuItems : menuItems.filter((i) => itemCategoryId(i, categories) === selectedCategory);
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 }, position: 'relative', zIndex: 20 }}>
@@ -159,18 +162,18 @@ const MenuPage = () => {
         </Button>
       </MenuHero>
 
-      {menuItems.length > 0 && <CategoryFilter value={selectedCategory} onChange={setSelectedCategory} />}
+      {menuItems.length > 0 && <CategoryFilter value={selectedCategory} onChange={setSelectedCategory} categories={categories} />}
 
       {loading ? (
         <Typography sx={{ textAlign: 'center', color: 'var(--ink-dim)', py: 6 }}>Ładowanie menu...</Typography>
       ) : menuItems.length === 0 ? (
         <EmptyMenu text={preset.emptyMenu} />
       ) : (
-        Object.entries(groupItemsByCategory(filtered)).map(([key, items]) =>
+        Object.entries(groupItemsByCategory(filtered, categories)).map(([key, items]) =>
           items.length === 0 ? null : (
             <Box key={key} component="section" sx={{ mb: 7 }}>
               <Typography variant="h4" sx={{ color: 'var(--ink)', mb: 1, fontSize: { xs: '1.6rem', md: '2rem' } }}>
-                {categoryLabels[key] || key}
+                {categoryLabel(categories, key)}
               </Typography>
               <hr className="gold-rule" style={{ marginBottom: 28 }} />
               <Grid container spacing={3}>
@@ -197,10 +200,9 @@ const MenuPage = () => {
             <FormControl fullWidth>
               <InputLabel>Kategoria *</InputLabel>
               <Select value={category} onChange={(e) => setCategory(e.target.value)} label="Kategoria *">
-                <MenuItem value="dania">{categoryLabels.dania}</MenuItem>
-                <MenuItem value="przekąski">{categoryLabels['przekąski']}</MenuItem>
-                <MenuItem value="napoje">{categoryLabels.napoje}</MenuItem>
-                <MenuItem value="alkohole">{categoryLabels.alkohole}</MenuItem>
+                {categories.map((c) => (
+                  <MenuItem key={c.id} value={c.id}>{c.label}</MenuItem>
+                ))}
               </Select>
             </FormControl>
 

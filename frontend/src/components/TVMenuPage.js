@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { Person as PersonIcon } from '@mui/icons-material';
-import { resolveMenuMessage, categoryLabels, groupItemsByCategory } from './menuShared';
+import { resolveMenuMessage, categoryLabel, useMenuCategories, groupItemsByCategory } from './menuShared';
 import { LogoMark } from './Logo';
 import { useSiteTheme } from '../ThemeContext';
 
@@ -15,8 +15,8 @@ const FADE_MS = 700;
 const signature = (items) =>
   items.map((i) => `${i.id}|${i.dishName}|${i.madeBy}|${i.description || ''}|${i.category || ''}|${i.image ? i.image.length : 0}`).join('~');
 
-const TvCard = ({ item }) => {
-  const emoji = (categoryLabels[item.category || 'dania'] || '🍽️').split(' ')[0];
+const TvCard = ({ item, categories }) => {
+  const emoji = (categoryLabel(categories, item.category || 'dania') || '🍽️').split(' ')[0];
   return (
     <Box
       className="glass"
@@ -103,6 +103,7 @@ const TvCard = ({ item }) => {
 const TVMenuPage = () => {
   const { preset } = useSiteTheme();
   const [menuItems, setMenuItems] = useState([]);
+  const [categories] = useMenuCategories();
   const [menuMessage, setMenuMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const viewportRef = useRef(null);
@@ -210,7 +211,7 @@ const TVMenuPage = () => {
     return () => cancelAnimationFrame(raf);
   }, [menuItems, reduceMotion]);
 
-  const grouped = groupItemsByCategory(menuItems);
+  const grouped = groupItemsByCategory(menuItems, categories);
 
   return (
     <Box
@@ -290,7 +291,7 @@ const TVMenuPage = () => {
                       mb: 0.5,
                     }}
                   >
-                    {categoryLabels[key] || key}
+                    {categoryLabel(categories, key)}
                   </Typography>
                   <hr className="gold-rule" style={{ marginBottom: 'clamp(12px, 1.8vh, 26px)' }} />
                   <Box
@@ -301,7 +302,7 @@ const TVMenuPage = () => {
                     }}
                   >
                     {items.map((item) => (
-                      <TvCard key={item.id} item={item} />
+                      <TvCard key={item.id} item={item} categories={categories} />
                     ))}
                   </Box>
                 </Box>

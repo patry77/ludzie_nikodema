@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import MenuCategoriesEditor from './MenuCategoriesEditor';
+import { useMenuCategories, categoryLabel, itemCategoryId } from './menuShared';
+import { ArrowUpward as ArrowUpIcon, ArrowDownward as ArrowDownIcon } from '@mui/icons-material';
 import ImageDropZone from './ImageDropZone';
 import { useNavigate } from 'react-router-dom';
 import ThemeSettingsCard from './ThemeSettingsCard';
@@ -143,6 +146,7 @@ const AdminPage = () => {
   const [drawPreview, setDrawPreview] = useState(null);
   const [showPreviewDialog, setShowPreviewDialog] = useState(false);
   const [menuItems, setMenuItems] = useState([]);
+  const [menuCategories, setMenuCategories] = useMenuCategories();
   const [menuMessage, setMenuMessage] = useState('Zobacz, co przygotowaliśmy na wigilijny stół!');
   const [editingMenuMessage, setEditingMenuMessage] = useState(false);
   const [editingMenuItem, setEditingMenuItem] = useState(null);
@@ -673,6 +677,31 @@ const AdminPage = () => {
     } catch (error) {
       console.error('Error fetching menu:', error);
       showSnackbar('Błąd podczas pobierania menu');
+    }
+  };
+
+  // Zmiana kolejnosci pozycji w obrebie kategorii (tak jak sa wyswietlane w menu): zamiana z sasiednia pozycja tej samej kategorii
+  const moveMenuItem = async (id, dir) => {
+    const cat = (it) => itemCategoryId(it, menuCategories);
+    const from = menuItems.findIndex((i) => i.id === id);
+    if (from < 0) return;
+    let to = from + dir;
+    while (to >= 0 && to < menuItems.length && cat(menuItems[to]) !== cat(menuItems[from])) to += dir;
+    if (to < 0 || to >= menuItems.length) return;
+    const next = menuItems.slice();
+    [next[from], next[to]] = [next[to], next[from]];
+    const previous = menuItems;
+    setMenuItems(next);
+    try {
+      const response = await adminFetch(`${API_URL}/menu/order`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: next.map((i) => i.id) }),
+      });
+      if (!response.ok) throw new Error('Nie udało się zapisać kolejności');
+    } catch (error) {
+      setMenuItems(previous);
+      showSnackbar(error.message);
     }
   };
 
@@ -1646,10 +1675,9 @@ const AdminPage = () => {
             <FormControl fullWidth>
               <InputLabel id={`menu-cat-${d.key}`}>Kategoria</InputLabel>
               <Select labelId={`menu-cat-${d.key}`} label="Kategoria" value={d.v.cat} onChange={(e) => d.set.cat(e.target.value)}>
-                <MenuItem value="dania">🍽️ Dania</MenuItem>
-                <MenuItem value="przekąski">🍿 Przekąski</MenuItem>
-                <MenuItem value="napoje">🥤 Napoje</MenuItem>
-                <MenuItem value="alkohole">🍷 Alkohole</MenuItem>
+                {menuCategories.map((c) => (
+                  <MenuItem key={c.id} value={c.id}>{c.label}</MenuItem>
+                ))}
               </Select>
             </FormControl>
             <ImageDropZone active={d.open} onFile={d.set.drop} onError={(t) => showSnackbar(t, 'error')}>
@@ -1863,6 +1891,7 @@ const AdminPage = () => {
                 </Button>
               </Box>
             </Box>
+            <MenuCategoriesEditor categories={menuCategories} adminFetch={adminFetch} onSaved={setMenuCategories} onItemsMoved={fetchMenu} />
             {menuItems.length === 0 ? (
               <Typography variant="body2" className="text-gray-500">
                 Brak pozycji w menu
@@ -1882,20 +1911,34 @@ const AdminPage = () => {
                   </TableHead>
                   <TableBody>
                     {menuItems.map((item) => {
-                      const categoryLabels = {
-                        dania: '🍽️ Dania',
-                        przekąski: '🍿 Przekąski',
-                        napoje: '🥤 Napoje',
-                        alkohole: '🍷 Alkohole'
-                      };
+                      const sameCat = menuItems.filter((o) => itemCategoryId(o, menuCategories) === itemCategoryId(item, menuCategories));
+                      const posInCat = sameCat.indexOf(item);
                       return (
                         <TableRow key={item.id}>
                           <TableCell className="font-semibold">{item.dishName}</TableCell>
-                          <TableCell>{categoryLabels[item.category] || item.category}</TableCell>
+                          <TableCell>{categoryLabel(menuCategories, item.category)}</TableCell>
                           <TableCell>{item.madeBy}</TableCell>
                           <TableCell>{item.description || '-'}</TableCell>
                           <TableCell>{item.image ? '✓' : '-'}</TableCell>
-                          <TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <IconButton
+                              onClick={() => moveMenuItem(item.id, -1)}
+                              disabled={posInCat <= 0}
+                              aria-label={`Przesuń wyżej: ${item.dishName}`}
+                              title="Wyżej w kategorii"
+                              size="small"
+                            >
+                              <ArrowUpIcon />
+                            </IconButton>
+                            <IconButton
+                              onClick={() => moveMenuItem(item.id, 1)}
+                              disabled={posInCat >= sameCat.length - 1}
+                              aria-label={`Przesuń niżej: ${item.dishName}`}
+                              title="Niżej w kategorii"
+                              size="small"
+                            >
+                              <ArrowDownIcon />
+                            </IconButton>
                             <IconButton
                               onClick={() => handleEditMenuItem(item)}
                               aria-label={`Edytuj pozycję ${item.dishName}`}

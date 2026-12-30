@@ -76,6 +76,26 @@ async function readMenuData() {
   }
 }
 
+// Kategorie menu (edytowalne w panelu admina): data/menu-categories.json, kolejnosc = kolejnosc wyswietlania.
+// Domyslne identyfikatory zostaja bez zmian (zgodnosc z zapisanymi pozycjami i archiwami).
+const MENU_CATEGORIES_FILE = path.join(__dirname, 'data', 'menu-categories.json');
+const DEFAULT_MENU_CATEGORIES = [
+  { id: 'dania', label: '🍽️ Dania' },
+  { id: 'przekąski', label: '🍿 Przekąski' },
+  { id: 'napoje', label: '🥤 Napoje' },
+  { id: 'alkohole', label: '🍷 Alkohole' },
+];
+const CATEGORY_ID_RE = /^[a-z0-9ąćęłńóśźż_-]{1,40}$/;
+async function readMenuCategories() {
+  try {
+    const parsed = JSON.parse(await fs.readFile(MENU_CATEGORIES_FILE, 'utf8'));
+    const list = Array.isArray(parsed.categories) ? parsed.categories.filter(c => c && CATEGORY_ID_RE.test(c.id) && typeof c.label === 'string' && c.label) : [];
+    return list.length ? list : DEFAULT_MENU_CATEGORIES;
+  } catch (error) {
+    return DEFAULT_MENU_CATEGORIES;
+  }
+}
+
 // Helper function to write menu data
 async function writeMenuData(data) {
   await fs.mkdir(path.dirname(MENU_FILE), { recursive: true });
@@ -343,7 +363,7 @@ app.post('/api/archives', async (req, res) => {
     const settings = await readSettings();
     const id = uuidv4();
     const createdAt = new Date().toISOString();
-    const archive = { id, name, createdAt, theme: settings.theme, message: menu.message || '', items };
+    const archive = { id, name, createdAt, theme: settings.theme, message: menu.message || '', categories: await readMenuCategories(), items };
 
     await fs.mkdir(ARCHIVES_DIR, { recursive: true });
     const file = path.join(ARCHIVES_DIR, `${id}.json`);
@@ -1101,10 +1121,90 @@ app.get('/api/menu', async (req, res) => {
     const data = await readMenuData();
     res.json({
       items: data.items || [],
-      message: data.message || 'Zobacz, co przygotowaliśmy na wigilijny stół!'
+      message: data.message || 'Zobacz, co przygotowaliśmy na wigilijny stół!',
+      categories: await readMenuCategories()
     });
   } catch (error) {
     console.error('Error reading menu:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Lista kategorii (publiczna) i jej edycja przez administratora.
+// Body: { categories: [{ id?, label }] } w docelowej kolejnosci; pozycje z usunietych kategorii trafiaja do pierwszej kategorii.
+app.get('/api/menu/categories', async (req, res) => {
+  res.json({ categories: await readMenuCategories() });
+});
+
+app.put('/api/menu/categories', adminOnly, async (req, res) => {
+  try {
+    const input = req.body && req.body.categories;
+    if (!Array.isArray(input) || input.length < 1 || input.length > 12) {
+      return res.status(400).json({ error: 'Podaj od 1 do 12 kategorii' });
+    }
+    const current = await readMenuCategories();
+    const known = new Set(current.map(c => c.id));
+    const seen = new Set();
+    const next = [];
+    for (const c of input) {
+      const label = c && typeof c.label === 'string' ? c.label.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : '';
+      if (!label || label.length > 40) {
+        return res.status(400).json({ error: 'Nazwa kategorii jest wymagana (maks. 40 znaków)' });
+      }
+      let id = c.id;
+      if (id !== undefined && id !== null && id !== '') {
+        if (typeof id !== 'string' || !known.has(id) || seen.has(id)) {
+          return res.status(400).json({ error: 'Nieprawidłowa kategoria' });
+        }
+      } else {
+        do { id = 'k-' + uuidv4().slice(0, 8); } while (seen.has(id) || known.has(id));
+      }
+      seen.add(id);
+      next.push({ id, label });
+    }
+    if (new Set(next.map(c => c.label.toLowerCase())).size !== next.length) {
+      return res.status(400).json({ error: 'Nazwy kategorii muszą się różnić' });
+    }
+
+    const data = await readMenuData();
+    const ids = new Set(next.map(c => c.id));
+    const fallback = next[0].id;
+    let moved = 0;
+    const items = (data.items || []).map(item => {
+      if (ids.has(item.category)) return item;
+      moved++;
+      return { ...item, category: fallback };
+    });
+    await fs.mkdir(path.dirname(MENU_CATEGORIES_FILE), { recursive: true });
+    await fs.writeFile(MENU_CATEGORIES_FILE, JSON.stringify({ categories: next }, null, 2));
+    if (moved) await writeMenuData({ ...data, items });
+    res.json({ categories: next, moved });
+  } catch (error) {
+    console.error('Error saving menu categories:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Kolejnosc pozycji menu (panel admina): body { ids: [id, ...] } - wymienione pozycje ida pierwsze w tej kolejnosci,
+// reszta (np. dodana w miedzyczasie) zostaje na koncu w dotychczasowym porzadku.
+app.put('/api/menu/order', adminOnly, async (req, res) => {
+  try {
+    const ids = req.body && req.body.ids;
+    if (!Array.isArray(ids) || ids.length > 1000 || ids.some(id => typeof id !== 'string')) {
+      return res.status(400).json({ error: 'Nieprawidłowa kolejność' });
+    }
+    const data = await readMenuData();
+    const byId = new Map((data.items || []).map(i => [i.id, i]));
+    const seen = new Set();
+    const ordered = [];
+    for (const id of ids) {
+      if (byId.has(id) && !seen.has(id)) { seen.add(id); ordered.push(byId.get(id)); }
+    }
+    const items = [...ordered, ...(data.items || []).filter(i => !seen.has(i.id))];
+    await writeMenuData({ ...data, items });
+    res.json({ success: true, ids: items.map(i => i.id) });
+  } catch (error) {
+    console.error('Error saving menu order:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -1118,8 +1218,8 @@ app.post('/api/menu', async (req, res) => {
       return res.status(400).json({ error: 'Nazwa dania i osoba są wymagane' });
     }
 
-    const validCategories = ['dania', 'przekąski', 'napoje', 'alkohole'];
-    const itemCategory = category && validCategories.includes(category) ? category : 'dania';
+    const validCategories = (await readMenuCategories()).map(c => c.id);
+    const itemCategory = category && validCategories.includes(category) ? category : validCategories[0];
     
     const validPositions = ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right'];
     const itemImagePosition = imagePosition && validPositions.includes(imagePosition) ? imagePosition : 'center';
@@ -1160,8 +1260,8 @@ app.put('/api/menu/:id', adminOnly, async (req, res) => {
       return res.status(400).json({ error: 'Nazwa dania i osoba są wymagane' });
     }
 
-    const validCategories = ['dania', 'przekąski', 'napoje', 'alkohole'];
-    const itemCategory = category && validCategories.includes(category) ? category : 'dania';
+    const validCategories = (await readMenuCategories()).map(c => c.id);
+    const itemCategory = category && validCategories.includes(category) ? category : validCategories[0];
 
     const data = await readMenuData();
     const items = data.items || [];
