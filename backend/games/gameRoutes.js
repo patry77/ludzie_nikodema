@@ -527,10 +527,11 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
         plain: !q.link && (q.typ === 'abcd' || q.typ === 'otwarte'),
       });
       res.json({
+        // kolejnosc jak w panelu administratora: wlasne pytania od najnowszych, potem wbudowane
         questions: [
+          ...[...own].sort((x, y) => String(y.dodano || '').localeCompare(String(x.dodano || ''))).map((q) => row(q, '')),
           ...SAMPLE_QUESTIONS.map((q) => row(q, 'sample')),
           ...MUSIC_QUESTIONS.map((q) => row(q, 'music')),
-          ...own.map((q) => row(q, '')),
         ],
       });
     } catch (error) {
