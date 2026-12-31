@@ -832,6 +832,13 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
             E.addPlayer(g, { name, isBot: true });
             break;
           }
+          case 'removeBot': {
+            // usuwa ostatnio dodanego bota (tylko w poczekalni)
+            const bots = g.players.filter((p) => p.isBot);
+            if (!bots.length) throw new Error('Nie ma botów do usunięcia');
+            E.removePlayer(g, bots[bots.length - 1].id);
+            break;
+          }
           case 'config':
             if (g.status !== 'lobby') throw new Error('Ustawienia można zmieniać tylko przed startem');
             g.config = isOg ? sanitizeOgniwoConfig(body.config, g.config) : sanitizeKlamczuchConfig(body.config, g.config);
@@ -886,6 +893,13 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
             kahoot.addPlayer(g, { name, isBot: true });
             break;
           }
+          case 'removeBot': {
+            // usuwa ostatnio dodanego bota (tylko w poczekalni)
+            const bots = g.players.filter((p) => p.isBot);
+            if (!bots.length) throw new Error('Nie ma botów do usunięcia');
+            kahoot.removePlayer(g, bots[bots.length - 1].id);
+            break;
+          }
           case 'config':
             if (g.status !== 'lobby') throw new Error('Ustawienia można zmieniać tylko przed startem');
             g.config = sanitizeKahootConfig(body.config, g.config);
@@ -934,6 +948,13 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
           const used = new Set(g.players.map((p) => p.name));
           const name = BOT_NAMES.map((n) => `Bot ${n}`).find((n) => !used.has(n)) || `Bot ${g.players.length + 1}`;
           engine.addPlayer(g, { name, isBot: true });
+          break;
+        }
+        case 'removeBot': {
+          // usuwa ostatnio dodanego bota (tylko w poczekalni)
+          const bots = g.players.filter((p) => p.isBot);
+          if (!bots.length) throw new Error('Nie ma botów do usunięcia');
+          engine.removePlayer(g, bots[bots.length - 1].id);
           break;
         }
         case 'config':

@@ -48,6 +48,7 @@ const KlamczuchHost = ({ state, offsetRef, act, busy, error, onResetError }) => 
                 ▶ Start gry ({state.players.length} graczy)
               </Button>
               <Button variant="outlined" onClick={() => act('addBot')} disabled={busy || state.players.length >= 20} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>🤖 Dodaj bota</Button>
+              <Button variant="outlined" onClick={() => act('removeBot')} disabled={busy || !state.players.some((p) => p.isBot)} sx={{ color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.3)' }}>🤖 Usuń bota</Button>
             </Box>
             <Typography variant="body2" sx={{ color: 'var(--ink-dim)', mt: 2 }}>Potrzeba co najmniej 4 graczy (maks. 20). Pula pytań: {state.poolSize}</Typography>
           </Panel>
