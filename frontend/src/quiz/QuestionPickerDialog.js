@@ -4,7 +4,7 @@ import { api } from './quizApi';
 
 // Reczny wybor konkretnych pytan z dowolnych baz (wbudowanych i wlasnych).
 // mode: 'all' | 'abcd' (Kahoot) | 'plain' (Najslabsze ogniwo) - pokazujemy tylko pytania pasujace do gry.
-const PAGE = 150;
+const PAGE = 1000;
 const fieldSx = {
   '& .MuiOutlinedInput-root': { color: 'var(--ink)', background: 'rgba(255,255,255,0.06)', borderRadius: '12px', '& fieldset': { borderColor: 'rgba(var(--accent-rgb),0.35)' } },
   '& .MuiInputLabel-root': { color: 'var(--ink-dim)' },
@@ -52,7 +52,7 @@ const QuestionPickerDialog = ({ open, onClose, mode = 'all', initial = [], onApp
       else n.add(id);
       return n;
     });
-  const addVisible = () => setChosen((c) => new Set([...c, ...visible.slice(0, 500).map((q) => q.id)]));
+  const addVisible = () => setChosen((c) => new Set([...c, ...visible.slice(0, 1000).map((q) => q.id)]));
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth scroll="paper">
@@ -70,7 +70,7 @@ const QuestionPickerDialog = ({ open, onClose, mode = 'all', initial = [], onApp
               </TextField>
             </Box>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
-              <Button size="small" onClick={addVisible} disabled={!visible.length}>Zaznacz widoczne ({Math.min(visible.length, 500)})</Button>
+              <Button size="small" onClick={addVisible} disabled={!visible.length}>Zaznacz widoczne ({Math.min(visible.length, 1000)})</Button>
               <Button size="small" onClick={() => setChosen(new Set())} disabled={!chosen.size}>Odznacz wszystkie</Button>
               <Typography variant="body2" sx={{ ml: 'auto', fontWeight: 700 }}>Wybrano: {chosen.size} · pasujących pytań: {visible.length}</Typography>
             </Box>

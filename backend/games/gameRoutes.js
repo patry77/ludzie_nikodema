@@ -233,7 +233,7 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
   // Starsze pola (source + bank) nadal dzialaja. `filter` zawęża pule do pytan pasujacych do trybu (np. tylko ABCD).
   async function resolvePool(body, filter = () => true) {
     // Reczny wybor konkretnych pytan z dowolnych baz (wbudowanych i wlasnych): body.questionIds = [id, ...]
-    const picked = Array.isArray(body.questionIds) ? [...new Set(body.questionIds.filter((x) => typeof x === 'string' && x.length <= 64))].slice(0, 500) : [];
+    const picked = Array.isArray(body.questionIds) ? [...new Set(body.questionIds.filter((x) => typeof x === 'string' && x.length <= 64))].slice(0, 1000) : [];
     if (picked.length) {
       const want = new Set(picked);
       const all = [...SAMPLE_QUESTIONS, ...MUSIC_QUESTIONS, ...((await readQuestions()).questions || [])].filter((q) => want.has(q.id));
