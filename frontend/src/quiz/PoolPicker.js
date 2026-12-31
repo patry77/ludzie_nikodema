@@ -1,5 +1,6 @@
-import React from 'react';
-import { Box, Checkbox, FormControlLabel, Typography } from '@mui/material';
+import React, { useState } from 'react';
+import { Box, Button, Checkbox, FormControlLabel, Typography } from '@mui/material';
+import QuestionPickerDialog from './QuestionPickerDialog';
 
 // Lista baz pytan z polami wyboru: gra losuje pytania ze WSZYSTKICH zaznaczonych baz.
 // mode: 'all' (wszystkie rodzaje) | 'abcd' (Kahoot - tylko zamkniete) | 'plain' (Najslabsze ogniwo - bez filmow i muzyki)
@@ -20,10 +21,13 @@ export const estimatePool = (stats, selected, mode, inside) =>
     .filter((e) => selected.includes(e.value))
     .reduce((sum, e) => sum + pick(e.s, mode) - (e.bank && !inside ? pickInside(e.s, mode) : 0), 0);
 
-const PoolPicker = ({ stats, selected, onChange, mode = 'all', inside = true, minQuestions = 5 }) => {
+// pickedIds / onPickedChange: reczny wybor konkretnych pytan z dowolnych baz (gdy niepusty, zastepuje zaznaczone bazy)
+const PoolPicker = ({ stats, selected, onChange, mode = 'all', inside = true, minQuestions = 5, pickedIds = [], onPickedChange }) => {
+  const [dialog, setDialog] = useState(false);
+  const manual = pickedIds.length > 0;
   const entries = poolEntries(stats);
   const toggle = (value) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
-  const total = estimatePool(stats, selected, mode, inside);
+  const total = manual ? pickedIds.length : estimatePool(stats, selected, mode, inside);
   return (
     <Box role="group" aria-label="Bazy pytań">
       <Typography sx={{ color: 'var(--gold)', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', fontSize: '0.75rem', mb: 0.5 }}>Bazy pytań</Typography>
@@ -34,8 +38,8 @@ const PoolPicker = ({ stats, selected, onChange, mode = 'all', inside = true, mi
           return (
             <FormControlLabel
               key={e.value}
-              sx={{ color: 'var(--ink)', m: 0, alignItems: 'center', opacity: n === 0 ? 0.55 : 1 }}
-              control={<Checkbox size="small" checked={selected.includes(e.value)} onChange={() => toggle(e.value)} sx={{ color: 'var(--ink-dim)', '&.Mui-checked': { color: 'var(--gold)' } }} />}
+              sx={{ color: 'var(--ink)', m: 0, alignItems: 'center', opacity: n === 0 || manual ? 0.45 : 1 }}
+              control={<Checkbox size="small" checked={selected.includes(e.value)} disabled={manual} onChange={() => toggle(e.value)} sx={{ color: 'var(--ink-dim)', '&.Mui-checked': { color: 'var(--gold)' } }} />}
               label={
                 <span>
                   {e.label} <span style={{ color: 'var(--ink-dim)' }}>({n}{mode === 'abcd' ? ' ABCD' : ''})</span>
@@ -45,8 +49,19 @@ const PoolPicker = ({ stats, selected, onChange, mode = 'all', inside = true, mi
           );
         })}
       </Box>
+      {onPickedChange && (
+        <Box sx={{ mt: 1.5, display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button size="small" variant="outlined" onClick={() => setDialog(true)} sx={{ color: 'var(--gold)', borderColor: 'rgba(var(--accent-rgb),0.6)' }}>
+            {manual ? '✏️ Zmień wybór pytań' : '🎯 Wybierz konkretne pytania z dowolnych baz'}
+          </Button>
+          {manual && <Button size="small" color="inherit" onClick={() => onPickedChange([])} sx={{ color: 'var(--ink-dim)' }}>Wróć do wyboru baz</Button>}
+        </Box>
+      )}
+      {onPickedChange && (
+        <QuestionPickerDialog open={dialog} onClose={() => setDialog(false)} mode={mode} initial={pickedIds} onApply={(ids) => { onPickedChange(ids); setDialog(false); }} />
+      )}
       <Typography variant="body2" sx={{ mt: 1, color: total >= minQuestions ? 'var(--ink-dim)' : '#ff9b9b', fontWeight: 700 }}>
-        {selected.length === 0 ? 'Zaznacz co najmniej jedną bazę.' : `Razem w puli: ${total} ${total === 1 ? 'pytanie' : 'pytań'}${total < minQuestions ? ` – za mało (potrzeba co najmniej ${minQuestions})` : ''}`}
+        {manual ? `Ręcznie wybrane pytania: ${total}${total < minQuestions ? ` – za mało (potrzeba co najmniej ${minQuestions})` : ''}` : selected.length === 0 ? 'Zaznacz co najmniej jedną bazę.' : `Razem w puli: ${total} ${total === 1 ? 'pytanie' : 'pytań'}${total < minQuestions ? ` – za mało (potrzeba co najmniej ${minQuestions})` : ''}`}
       </Typography>
     </Box>
   );

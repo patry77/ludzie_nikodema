@@ -232,6 +232,15 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
   //  sample = wbudowana wiedza ogolna, music = wbudowana muzyczna, bank = glowna baza z formularza, bank:<nazwa> = nazwana baza.
   // Starsze pola (source + bank) nadal dzialaja. `filter` zawęża pule do pytan pasujacych do trybu (np. tylko ABCD).
   async function resolvePool(body, filter = () => true) {
+    // Reczny wybor konkretnych pytan z dowolnych baz (wbudowanych i wlasnych): body.questionIds = [id, ...]
+    const picked = Array.isArray(body.questionIds) ? [...new Set(body.questionIds.filter((x) => typeof x === 'string' && x.length <= 64))].slice(0, 500) : [];
+    if (picked.length) {
+      const want = new Set(picked);
+      const all = [...SAMPLE_QUESTIONS, ...MUSIC_QUESTIONS, ...((await readQuestions()).questions || [])].filter((q) => want.has(q.id));
+      const seenIds = new Set();
+      const pool = toEnginePool(all).filter((q) => !seenIds.has(q.id) && seenIds.add(q.id)).filter(filter);
+      return { pool, sources: ['wybrane'], label: 'wybrane', usesBank: false, excludeInside: false, picked: picked.length };
+    }
     let src = Array.isArray(body.sources) ? body.sources.filter((s) => typeof s === 'string') : [];
     if (!src.length) {
       const one = bankName(body.bank);
@@ -498,6 +507,35 @@ module.exports = function registerGameRoutes({ app, isAdminRequest, getUser = ()
       return withAnswers ? { ...q, builtin } : { ...rest, builtin };
     });
     res.json({ questions: [...mark(SAMPLE_QUESTIONS, 'sample'), ...mark(MUSIC_QUESTIONS, 'music')] });
+  });
+
+  // Lista pytan ze WSZYSTKICH baz (bez odpowiedzi) do recznego wyboru pytan przy tworzeniu gry
+  app.get('/api/games/question-pick', async (req, res) => {
+    try {
+      if (!requireAdmin(req, res)) return;
+      const own = (await readQuestions()).questions || [];
+      const row = (q, builtin) => ({
+        id: q.id,
+        pytanie: String(q.pytanie || '').slice(0, 300),
+        typ: q.typ,
+        media: q.media || null,
+        kategoria: q.kategoria || '',
+        bank: builtin ? '' : q.bank || '',
+        builtin,
+        inside: !!q.inside,
+        abcd: q.typ === 'abcd',
+        plain: !q.link && (q.typ === 'abcd' || q.typ === 'otwarte'),
+      });
+      res.json({
+        questions: [
+          ...SAMPLE_QUESTIONS.map((q) => row(q, 'sample')),
+          ...MUSIC_QUESTIONS.map((q) => row(q, 'music')),
+          ...own.map((q) => row(q, '')),
+        ],
+      });
+    } catch (error) {
+      fail(res, 500, 'Nie udało się pobrać listy pytań');
+    }
   });
 
   // Liczba pytan w banku (i ile z nich to "inside") - bez tresci, do wyboru puli przy starcie gry

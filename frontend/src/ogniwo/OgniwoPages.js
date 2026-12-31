@@ -14,6 +14,7 @@ export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, 
   const [source, setSource] = useState(sources[0].value);
   const [inside, setInside] = useState(true);
   const [stats, setStats] = useState(null);
+  const [pickedIds, setPickedIds] = useState([]); // reczny wybor pytan
   const [picked, setPicked] = useState(['sample']); // Najslabsze ogniwo: zaznaczone bazy pytan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -30,12 +31,12 @@ export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, 
   // usesBank (Najslabsze ogniwo): lista baz z polami wyboru; inaczej (Klamczuch): pojedyncza lista rozwijana puli Familiady
   const bankMode = !!usesBank;
   const pickedBank = picked.some(isBankSource);
-  const poolSize = bankMode && stats ? estimatePool(stats, picked, 'plain', inside) : 0;
+  const poolSize = bankMode && stats ? (pickedIds.length ? pickedIds.length : estimatePool(stats, picked, 'plain', inside)) : 0;
 
   const create = async (test) => {
     setBusy(true);
     setError('');
-    const body = bankMode ? { format, test, sources: picked, ...(pickedBank ? { inside } : {}) } : { format, test, source };
+    const body = bankMode ? { format, test, sources: picked, ...(pickedIds.length ? { questionIds: pickedIds } : {}), ...(pickedBank ? { inside } : {}) } : { format, test, source };
     const res = await api('/games', { method: 'POST', admin: true, body });
     setBusy(false);
     if (!res.ok) {
@@ -69,7 +70,7 @@ export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, 
 
       <Box className="glass-strong" sx={{ mt: 3, p: 2.5, borderRadius: '18px', border: '1px solid rgba(var(--accent-rgb),0.4)', display: 'grid', gap: 2 }}>
         {bankMode ? (
-          stats && <PoolPicker stats={stats} selected={picked} onChange={setPicked} mode="plain" inside={inside} minQuestions={10} />
+          stats && <PoolPicker stats={stats} selected={picked} onChange={setPicked} mode="plain" inside={inside} minQuestions={10} pickedIds={pickedIds} onPickedChange={setPickedIds} />
         ) : (
           <FormControl size="small" fullWidth sx={fieldSx}>
             <InputLabel id={`${format}-src-label`}>Pula pytań</InputLabel>
@@ -80,7 +81,7 @@ export const PartyCard = ({ format, title, tagline, bullets, sources, usesBank, 
             </Select>
           </FormControl>
         )}
-        {bankMode && pickedBank && (
+        {bankMode && pickedBank && !pickedIds.length && (
           <Box>
             <FormControlLabel
               control={<Checkbox checked={inside} onChange={(e) => setInside(e.target.checked)} sx={{ color: 'var(--ink-dim)' }} />}

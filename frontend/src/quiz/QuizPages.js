@@ -116,6 +116,7 @@ const FormatCard = ({ onCreated }) => {
   const [selected, setSelected] = useState(['sample']); // zaznaczone bazy pytan
   const [stats, setStats] = useState(null);
   const [inside, setInside] = useState(true);
+  const [pickedIds, setPickedIds] = useState([]); // reczny wybor pytan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -128,12 +129,12 @@ const FormatCard = ({ onCreated }) => {
   }, []);
 
   const usesBank = selected.some(isBankSource);
-  const poolSize = stats ? estimatePool(stats, selected, 'all', inside) : 0;
+  const poolSize = pickedIds.length ? pickedIds.length : stats ? estimatePool(stats, selected, 'all', inside) : 0;
 
   const create = async (test, forceSource) => {
     setBusy(true);
     setError('');
-    const picked = forceSource ? { source: forceSource } : test ? { source: 'sample' } : { sources: selected };
+    const picked = forceSource ? { source: forceSource } : test ? { source: 'sample' } : { sources: selected, ...(pickedIds.length ? { questionIds: pickedIds } : {}) };
     const res = await api('/games', { method: 'POST', admin: true, body: { format: 'jeden-z-dziesieciu', test, ...picked, ...(!test && !forceSource && usesBank ? { inside } : {}) } });
     setBusy(false);
     if (!res.ok) {
@@ -190,8 +191,8 @@ const FormatCard = ({ onCreated }) => {
           <Typography variant="body2" sx={{ color: 'var(--ink-dim)', mb: 2 }}>
             Dostaniesz kod i kod QR dla uczestników. Pytania losowane są ze wszystkich zaznaczonych baz.
           </Typography>
-          {stats && <Box sx={{ mb: 2 }}><PoolPicker stats={stats} selected={selected} onChange={setSelected} mode="all" inside={inside} /></Box>}
-          {usesBank && stats && (
+          {stats && <Box sx={{ mb: 2 }}><PoolPicker stats={stats} selected={selected} onChange={setSelected} mode="all" inside={inside} pickedIds={pickedIds} onPickedChange={setPickedIds} /></Box>}
+          {usesBank && stats && !pickedIds.length && (
             <Box sx={{ mb: 2 }}>
               <FormControlLabel
                 control={<Checkbox checked={inside} onChange={(e) => setInside(e.target.checked)} sx={{ color: 'var(--ink-dim)' }} />}

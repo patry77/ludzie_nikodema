@@ -13,6 +13,7 @@ const fieldSx = {
 export const KahootCard = ({ onCreated }) => {
   const [selected, setSelected] = useState(['sample']); // zaznaczone bazy pytan
   const [inside, setInside] = useState(true);
+  const [pickedIds, setPickedIds] = useState([]); // reczny wybor pytan
   const [seconds, setSeconds] = useState(20);
   const [total, setTotal] = useState(10);
   const [stats, setStats] = useState(null);
@@ -28,7 +29,7 @@ export const KahootCard = ({ onCreated }) => {
   }, []);
 
   const usesBank = selected.some(isBankSource);
-  const poolSize = stats ? estimatePool(stats, selected, 'abcd', inside) : 0;
+  const poolSize = pickedIds.length ? pickedIds.length : stats ? estimatePool(stats, selected, 'abcd', inside) : 0;
 
   const create = async (test) => {
     setBusy(true);
@@ -36,7 +37,7 @@ export const KahootCard = ({ onCreated }) => {
     const res = await api('/games', {
       method: 'POST',
       admin: true,
-      body: { format: 'kahoot', test, sources: selected, ...(usesBank ? { inside } : {}), config: { questionSeconds: seconds, totalQuestions: total } },
+      body: { format: 'kahoot', test, sources: selected, ...(pickedIds.length ? { questionIds: pickedIds } : {}), ...(usesBank ? { inside } : {}), config: { questionSeconds: seconds, totalQuestions: total } },
     });
     setBusy(false);
     if (!res.ok) {
@@ -72,12 +73,12 @@ export const KahootCard = ({ onCreated }) => {
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
       <Box className="glass-strong" sx={{ mt: 3, p: 2.5, borderRadius: '18px', border: '1px solid rgba(var(--accent-rgb),0.4)', display: 'grid', gap: 2 }}>
-        {stats && <PoolPicker stats={stats} selected={selected} onChange={setSelected} mode="abcd" inside={inside} />}
+        {stats && <PoolPicker stats={stats} selected={selected} onChange={setSelected} mode="abcd" inside={inside} pickedIds={pickedIds} onPickedChange={setPickedIds} />}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
           <TextField size="small" type="number" label="Liczba pytań" value={total} onChange={(e) => setTotal(Number(e.target.value))} sx={fieldSx} inputProps={{ min: 3, max: 50 }} />
           <TextField size="small" type="number" label="Czas na pytanie (s)" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} sx={fieldSx} inputProps={{ min: 5, max: 120 }} />
         </Box>
-        {usesBank && (
+        {usesBank && !pickedIds.length && (
           <Box>
             <FormControlLabel
               control={<Checkbox checked={inside} onChange={(e) => setInside(e.target.checked)} sx={{ color: 'var(--ink-dim)' }} />}
